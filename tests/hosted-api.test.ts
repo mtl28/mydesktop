@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { GET as getApi } from "../api/[...path]";
+import { GET as getConfig } from "../api/config";
+import { GET as getMe } from "../api/me";
+import { GET as getAgents } from "../api/agents";
 import { POST as postMcp } from "../api/mcp";
 
 describe("hosted API functions", () => {
   it("returns JSON config for the published demo", async () => {
-    const response = await getApi(new Request("https://athelenena.apps.grok.bot/api/config"));
+    const response = await getConfig(new Request("https://athelenena.apps.grok.bot/api/config"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type") ?? "").toContain("application/json");
     const body = (await response.json()) as { demoMode: boolean };
@@ -12,12 +14,12 @@ describe("hosted API functions", () => {
   });
 
   it("returns the signed-in demo viewer and sample agent", async () => {
-    const me = await getApi(new Request("https://athelenena.apps.grok.bot/api/me"));
+    const me = await getMe(new Request("https://athelenena.apps.grok.bot/api/me"));
     expect(me.status).toBe(200);
     const meJson = (await me.json()) as { user: { email: string } };
     expect(meJson.user.email).toBe("dev@example.com");
 
-    const agents = await getApi(new Request("https://athelenena.apps.grok.bot/api/agents"));
+    const agents = await getAgents(new Request("https://athelenena.apps.grok.bot/api/agents"));
     const agentsJson = (await agents.json()) as { agents: { slug: string }[] };
     expect(agentsJson.agents.some((agent) => agent.slug === "research-aide")).toBe(true);
   });
