@@ -197,6 +197,8 @@ export class AgentHub {
     },
   ): Promise<KnowledgeRecord> {
     if (input.bytes.byteLength > 10 * 1024 * 1024) throw new AppError("文件不能超过 10 MB");
+    if (input.fileName.length > 240) throw new AppError("文件名过长");
+    if ((input.extractedText?.length ?? 0) > 400_000) throw new AppError("提取文本过长");
     const agent = input.agentSlug ? await this.getAgent(user, input.agentSlug) : null;
     const extracted = input.extractedText?.trim()
       ? { text: input.extractedText, sourceType: "file" }
@@ -223,12 +225,15 @@ export class AgentHub {
     input: { query: string; agentSlug?: string; includeArchived?: boolean; limit?: number },
   ) {
     if (!input.query?.trim()) throw new AppError("query 不能为空");
+    const query = input.query.trim();
+    if (query.length > 500) throw new AppError("query 过长");
     const agent = input.agentSlug ? await this.getAgent(user, input.agentSlug) : null;
+    const requestedLimit = input.limit ?? 20;
     const filter = {
-      query: input.query.trim(),
+      query,
       agentId: agent?.id ?? null,
       includeArchived: Boolean(input.includeArchived),
-      limit: input.limit ?? 20,
+      limit: Math.min(50, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 20)),
     };
 
     if (this.env.OPENAI_API_KEY && this.store instanceof SupabaseStore) {

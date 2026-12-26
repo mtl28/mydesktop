@@ -154,10 +154,10 @@ async function* streamAnthropic(request: LlmRequest): AsyncGenerator<string> {
 }
 
 async function completeGemini(request: LlmRequest): Promise<string> {
-  const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:generateContent?key=${encodeURIComponent(request.apiKey)}`;
+  const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:generateContent`;
   const response = await safeFetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-goog-api-key": request.apiKey },
     body: JSON.stringify(toGeminiBody(request.messages)),
   });
   const json = (await readJson(response)) as {
@@ -169,10 +169,10 @@ async function completeGemini(request: LlmRequest): Promise<string> {
 }
 
 async function* streamGemini(request: LlmRequest): AsyncGenerator<string> {
-  const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(request.apiKey)}`;
+  const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:streamGenerateContent?alt=sse`;
   const response = await safeFetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-goog-api-key": request.apiKey },
     body: JSON.stringify(toGeminiBody(request.messages)),
   });
   if (!response.ok || !response.body) {

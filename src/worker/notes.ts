@@ -78,6 +78,7 @@ export class NotesVault {
 
   async saveNote(user: UserRecord, input: NoteInput): Promise<NoteRecord> {
     if (!input.title?.trim()) throw new AppError("标题不能为空");
+    if ((input.content ?? "").length > 400_000) throw new AppError("笔记内容过长");
     const slug = slugify(input.slug || input.title);
     const existing =
       (input.id ? await this.store.getNote(user.id, input.id) : null) ?? (await this.store.getNoteBySlug(user.id, slug));

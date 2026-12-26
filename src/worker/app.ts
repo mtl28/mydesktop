@@ -70,6 +70,8 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   });
 
   app.use("/api/*", async (c, next) => {
+    const length = Number(c.req.header("content-length") ?? "0");
+    if (Number.isFinite(length) && length > 12 * 1024 * 1024) throw new AppError("请求体过大", 413);
     if (c.req.path === "/api/health" || c.req.path === "/api/config") return next();
     const user = await resolveWebUser(c.req.raw, env, store);
     c.set("user", user);

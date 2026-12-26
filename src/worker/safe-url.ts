@@ -1,6 +1,23 @@
 const BLOCKED_HOSTS = new Set(["localhost", "metadata.google.internal", "metadata", "kubernetes", "kubernetes.default"]);
 
 export async function assertSafeOutboundUrl(raw: string): Promise<URL> {
+  const target = await resolveSafeTarget(raw);
+  return target.url;
+}
+
+export async function safeFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const first = await resolveSafeTarget(input);
+  const response = await pinnedFetch(first.url.toString(), init, first.address);
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("location");
+    if (!location) throw new Error("模型地址跳转无效");
+    const next = await resolveSafeTarget(new URL(location, first.url).toString());
+    return pinnedFetch(next.url.toString(), init, next.address);
+  }
+  return response;
+}
+
+async function resolveSafeTarget(raw: string): Promise<{ url: URL; address: string }> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -27,20 +44,52 @@ export async function assertSafeOutboundUrl(raw: string): Promise<URL> {
   if (!addresses.length || addresses.some(isBlockedIp)) {
     throw new Error("模型地址不被允许");
   }
-  return url;
+  return { url, address: addresses[0] };
 }
 
-export async function safeFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  await assertSafeOutboundUrl(input);
-  const response = await fetch(input, { ...init, redirect: "manual" });
-  if (response.status >= 300 && response.status < 400) {
-    const location = response.headers.get("location");
-    if (!location) throw new Error("模型地址跳转无效");
-    const next = new URL(location, input).toString();
-    await assertSafeOutboundUrl(next);
-    return fetch(next, { ...init, redirect: "manual" });
+async function pinnedFetch(input: string, init: RequestInit, address: string): Promise<Response> {
+  const undici = await loadUndici();
+  if (!undici) {
+    const current = await resolveSafeTarget(input);
+    if (current.address !== address || isBlockedIp(current.address)) {
+      throw new Error("模型地址不被允许");
+    }
+    return fetch(input, { ...init, redirect: "manual" });
   }
-  return response;
+
+  const family = address.includes(":") ? 6 : 4;
+  const agent = new undici.Agent({
+    connect: {
+      lookup(_hostname, options, callback) {
+        if (options && typeof options === "object" && "all" in options && options.all) {
+          callback(null, [{ address, family }]);
+          return;
+        }
+        callback(null, address, family);
+      },
+    },
+  });
+  try {
+    const response = await undici.fetch(input, {
+      method: init.method,
+      headers: init.headers as Record<string, string> | undefined,
+      body: typeof init.body === "string" ? init.body : undefined,
+      redirect: "manual",
+      dispatcher: agent,
+    });
+    return response as unknown as Response;
+  } finally {
+    await agent.close();
+  }
+}
+
+async function loadUndici(): Promise<typeof import("undici") | null> {
+  if (typeof process === "undefined" || !process.versions?.node) return null;
+  try {
+    return await import("undici");
+  } catch {
+    return null;
+  }
 }
 
 function isBlockedIp(value: string): boolean {

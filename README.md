@@ -46,6 +46,7 @@ npm run build
    - [`supabase/migrations/20251226000000_init.sql`](supabase/migrations/20251226000000_init.sql)
    - [`supabase/migrations/20251226010000_chat_byok.sql`](supabase/migrations/20251226010000_chat_byok.sql)
    - [`supabase/migrations/20251226020000_notes_vault.sql`](supabase/migrations/20251226020000_notes_vault.sql)
+   - [`supabase/migrations/20251226030000_restrict_shared_read.sql`](supabase/migrations/20251226030000_restrict_shared_read.sql)
    这些脚本都是幂等的，可重复执行。
 3. 在 **Authentication → Providers** 中启用 Email。
 4. 在 **Storage** 中确认已存在私有 bucket `knowledge-files`（迁移脚本会创建）。

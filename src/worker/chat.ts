@@ -148,6 +148,7 @@ export class ChatWorkbench {
     const session = await this.requireActiveSession(user, sessionId);
     const content = input.content.trim();
     if (!content) throw new AppError("消息不能为空");
+    if (content.length > 32_000) throw new AppError("消息过长");
     if (input.providerId) {
       const resolved = await this.resolveProvider(user, input.providerId);
       session.providerId = resolved.publicProvider.id;

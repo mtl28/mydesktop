@@ -32,9 +32,16 @@ export async function handleMcpRequest(options: {
     return new Response("Method Not Allowed", { status: 405, headers: corsHeaders() });
   }
 
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(length) && length > 1_000_000) {
+    return jsonRpcError(null, -32600, "Request too large", 413);
+  }
+
   let payload: unknown;
   try {
-    payload = await request.json();
+    const raw = await request.text();
+    if (raw.length > 1_000_000) return jsonRpcError(null, -32600, "Request too large", 413);
+    payload = JSON.parse(raw);
   } catch {
     return jsonRpcError(null, -32700, "Parse error", 400);
   }

@@ -331,8 +331,6 @@ create policy agents_own on public.agents
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 drop policy if exists agents_shared_read on public.agents;
-create policy agents_shared_read on public.agents
-  for select using (visibility = 'shared' and is_archived = false);
 
 drop policy if exists commits_own on public.agent_commits;
 create policy commits_own on public.agent_commits

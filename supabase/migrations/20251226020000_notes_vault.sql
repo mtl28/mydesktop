@@ -56,8 +56,6 @@ create policy notes_own on public.notes
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 drop policy if exists notes_shared_read on public.notes;
-create policy notes_shared_read on public.notes
-  for select using (visibility = 'shared' and is_archived = false);
 
 grant select, insert, update, delete on public.note_folders to authenticated;
 grant select, insert, update, delete on public.notes to authenticated;
