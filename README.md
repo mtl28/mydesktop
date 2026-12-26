@@ -1,1 +1,182 @@
 # mydesktop
+
+**GitHub for Agents**：跨平台 Agent / Bot 仓库、记忆与知识中枢。你可以在 ChatGPT、Claude、Gemini、Cursor 等平台之间，通过对话完成类似 `git push` / `git pull` 的同步，并用 Web 界面管理版本、知识库与 MCP 连接。
+
+未配置 Supabase 时，Worker 会进入**演示模式**（内存存储 + 演示用户），便于本地体验。正式使用请接上 Supabase 免费档。
+
+## 功能一览
+
+- Agent 仓库：`slug` / 分类 / 标签 / 可见性 / 归档，Persona 与 Skills，提交历史、差异对比、一键回滚
+- `pull_agent` 模型适配：`claude` | `gpt` | `gemini` | `generic`
+- 知识库：上传 PDF、DOCX、XLSX/CSV、Markdown、TXT 到 Supabase Storage，抽取文本并分块检索
+- 全文检索开箱即用；配置 embedding key 后启用 `pgvector` 语义搜索，失败时自动回退
+- 分层记忆：`shared` 随仓库同步；`private` 仅本人可见，导出 / 分享 / 复刻时自动排除
+- 归类、归档、汇总：分类与标签、归档开关、单 Agent 交接摘要、分类 digest
+- 双层压缩：存储层 gzip（Workers 可用的 `CompressionStream`），上下文层 `pull_agent` 返回精简包，`expand_detail` 按需展开原文
+- Remote MCP（`/mcp`，Streamable HTTP），Bearer Token 认证
+- 中文 Web 管理界面
+
+## 本地运行
+
+需要 Node.js 20+。
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开终端里给出的本地地址。此时若未配置 Supabase，会自动进入演示模式。
+
+常用脚本：
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+## 配置 Supabase
+
+1. 新建一个 [Supabase](https://supabase.com) 免费项目。
+2. 打开 **SQL Editor**，完整执行 [`supabase/migrations/20251226000000_init.sql`](supabase/migrations/20251226000000_init.sql)。该脚本是幂等的，可重复执行。
+3. 在 **Authentication → Providers** 中启用 Email。
+4. 在 **Storage** 中确认已存在私有 bucket `knowledge-files`（迁移脚本会创建）。
+5. 复制 Project URL、`anon` key、`service_role` key。
+
+在项目根目录创建 `.dev.vars`（Worker 本地密钥，勿提交）：
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+填入：
+
+```
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+OPENAI_API_KEY=
+EMBEDDING_MODEL=text-embedding-3-small
+PUBLIC_ORIGIN=http://localhost:5173
+```
+
+前端可选 `.env`：
+
+```
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+`OPENAI_API_KEY` 为可选项。不配置时使用 Postgres 全文检索（演示模式为关键词检索），不影响上手。
+
+## 部署到 Cloudflare
+
+1. 登录 Wrangler：
+
+```bash
+npx wrangler login
+```
+
+2. 写入生产密钥：
+
+```bash
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_ANON_KEY
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+# 可选
+npx wrangler secret put OPENAI_API_KEY
+npx wrangler secret put PUBLIC_ORIGIN
+```
+
+3. 构建并部署：
+
+```bash
+npm run deploy
+```
+
+配置文件见 [`wrangler.jsonc`](wrangler.jsonc)（同时提供等价的 [`wrangler.toml.example`](wrangler.toml.example)）。
+
+### 绑定自定义域名
+
+1. 将域名接入 Cloudflare，并确保该 zone 在当前账号下。
+2. 编辑 `wrangler.jsonc`，取消注释并改成你的域名：
+
+```jsonc
+"routes": [
+  { "pattern": "mydesktop.example.com", "custom_domain": true }
+]
+```
+
+3. 再次执行 `npm run deploy`。
+4. 把 `PUBLIC_ORIGIN` 设为 `https://mydesktop.example.com`，方便 MCP 连接页展示正确地址。
+
+也可在 Cloudflare Dashboard → Workers → mydesktop → Settings → Domains & Routes 中手动添加 Custom Domain。
+
+## 连接 Claude / ChatGPT / Cursor
+
+1. 打开 Web 界面的 **MCP 连接** 页。
+2. 创建一个 API Token，并立即复制（只显示一次）。
+3. MCP 端点：`https://<你的域名或 workers.dev>/mcp`
+4. 认证头：`Authorization: Bearer <token>`
+5. 传输协议：Streamable HTTP
+
+### Claude
+
+在 Claude Desktop 或 Connectors 中添加 Remote MCP：
+
+```json
+{
+  "mcpServers": {
+    "mydesktop": {
+      "url": "https://mydesktop.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer md_xxx"
+      }
+    }
+  }
+}
+```
+
+### ChatGPT
+
+1. 打开 ChatGPT 设置中的连接器 / MCP。
+2. 添加自定义连接器，URL 填 `https://mydesktop.example.com/mcp`。
+3. 使用自定义 Header：`Authorization: Bearer md_xxx`。
+4. 连接后即可调用 `list_agents`、`pull_agent`、`push_agent` 等工具。
+
+### Cursor
+
+Cursor Settings → MCP，加入与上面相同的 `mcpServers` 配置，保存并启用。
+
+## MCP 工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `list_agents` | 列出 Agent，可按分类 / 标签过滤 |
+| `push_agent` | 创建或更新 Agent，并写入版本提交 |
+| `pull_agent` | 拉取精简上下文包，可指定 `target_model` |
+| `commit_memory` | 写入共享或私有记忆 |
+| `search_knowledge` | 检索知识库与记忆 |
+| `expand_detail` | 按 ID 展开完整原文 |
+| `archive_item` | 归档或取消归档 |
+| `summarize_agent` | 生成交接摘要或分类汇总 |
+
+推荐对话节奏：`pull_agent` 拿到精简包 → 需要细节时 `expand_detail` → 有新结论时 `commit_memory` / `push_agent`。
+
+## 目录结构
+
+```
+src/web/                 React 管理界面
+src/worker/              Hono Worker、REST API、MCP
+src/shared/              压缩、抽取、模型适配、摘要
+supabase/migrations/     幂等 SQL
+tests/                   单元与集成测试
+wrangler.jsonc           Cloudflare 部署配置
+```
+
+## 安全说明
+
+- 浏览器只使用 Supabase anon key；`service_role` 仅存在于 Worker 密钥中。
+- 数据表启用 RLS，按 `auth.uid()` 隔离。
+- MCP Token 只保存 SHA-256 哈希，可在界面吊销。
+- 私有记忆不会进入导出、共享读取或复刻结果。

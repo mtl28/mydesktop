@@ -1,0 +1,48 @@
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { currentSession, loadConfig, type AppConfig } from "./api";
+import { Layout } from "./components/Layout";
+import { AgentWorkspacePage } from "./pages/AgentWorkspace";
+import { DashboardPage } from "./pages/Dashboard";
+import { LoginPage } from "./pages/Login";
+import { McpConnectPage } from "./pages/McpConnect";
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [authed, setAuthed] = useState(false);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const cfg = await loadConfig();
+      setConfig(cfg);
+      const session = await currentSession();
+      setAuthed(Boolean(session) || cfg.demoMode);
+      setReady(true);
+    })();
+  }, []);
+
+  if (!ready || !config) {
+    return <div className="grid min-h-screen place-items-center text-muted">正在加载 mydesktop…</div>;
+  }
+
+  return (
+    <Routes>
+      <Route path="/login" element={authed ? <Navigate to="/" replace /> : <LoginPage onAuthed={() => setAuthed(true)} />} />
+      <Route
+        path="/"
+        element={
+          authed ? (
+            <Layout demoMode={config.demoMode} onSignedOut={() => setAuthed(false)} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="agents/:slug" element={<AgentWorkspacePage />} />
+        <Route path="mcp" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
+      </Route>
+    </Routes>
+  );
+}

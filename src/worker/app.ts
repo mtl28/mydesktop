@@ -1,0 +1,201 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import type { EnvBindings, UserRecord } from "../shared/types";
+import { resolveMcpUser, resolveWebUser } from "./auth";
+import { corsHeaders, handleMcpRequest } from "./mcp/server";
+import { AgentHub, AppError } from "./services";
+import type { DataStore } from "./store/types";
+
+type Variables = {
+  user: UserRecord;
+  hub: AgentHub;
+};
+
+export function createApp(store: DataStore, env: EnvBindings = {}) {
+  const app = new Hono<{ Bindings: EnvBindings; Variables: Variables }>();
+  const hub = new AgentHub(store, env);
+
+  app.use(
+    "*",
+    cors({
+      origin: "*",
+      allowHeaders: ["Authorization", "Content-Type", "Accept", "Mcp-Session-Id", "MCP-Protocol-Version", "X-Mydesktop-Demo"],
+      exposeHeaders: ["Mcp-Session-Id"],
+    }),
+  );
+
+  app.get("/api/health", (c) =>
+    c.json({
+      ok: true,
+      name: "mydesktop",
+      supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
+      embeddings: Boolean(env.OPENAI_API_KEY),
+    }),
+  );
+
+  app.get("/api/config", (c) =>
+    c.json({
+      supabaseUrl: env.SUPABASE_URL ?? "",
+      supabaseAnonKey: env.SUPABASE_ANON_KEY ?? "",
+      demoMode: !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
+      publicOrigin: env.PUBLIC_ORIGIN ?? "",
+    }),
+  );
+
+  app.all("/mcp", async (c) => {
+    try {
+      const user = await resolveMcpUser(c.req.raw, hub, env, store);
+      return handleMcpRequest({ request: c.req.raw, hub, user });
+    } catch (error) {
+      const err = error as AppError;
+      return new Response(JSON.stringify({ error: err.message }), {
+        status: err.status ?? 401,
+        headers: { "Content-Type": "application/json", ...corsHeaders() },
+      });
+    }
+  });
+
+  app.use("/api/*", async (c, next) => {
+    if (c.req.path === "/api/health" || c.req.path === "/api/config") return next();
+    const user = await resolveWebUser(c.req.raw, env, store);
+    c.set("user", user);
+    c.set("hub", hub);
+    await next();
+  });
+
+  app.get("/api/me", (c) => c.json({ user: c.get("user"), demoMode: !(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) }));
+  app.get("/api/stats", async (c) => c.json(await hub.stats(c.get("user"))));
+  app.get("/api/categories", async (c) => c.json(await hub.listCategories(c.get("user"))));
+
+  app.get("/api/agents", async (c) => {
+    const agents = await hub.listAgents(c.get("user"), {
+      category: c.req.query("category") || undefined,
+      tag: c.req.query("tag") || undefined,
+      query: c.req.query("query") || undefined,
+      includeArchived: c.req.query("include_archived") === "true",
+    });
+    return c.json({ agents });
+  });
+
+  app.post("/api/agents", async (c) => {
+    const body = await c.req.json();
+    const agent = await hub.pushAgent(c.get("user"), body);
+    return c.json({ agent });
+  });
+
+  app.get("/api/agents/:slug", async (c) => {
+    const user = c.get("user");
+    const agent = await hub.getAgent(user, c.req.param("slug"));
+    const includeArchived = c.req.query("include_archived") === "true";
+    const [memories, knowledge, commits] = await Promise.all([
+      hub.listMemories(user, agent.slug, includeArchived),
+      hub.listKnowledge(user, agent.slug, includeArchived),
+      hub.listCommits(user, agent.slug),
+    ]);
+    return c.json({ agent, memories, knowledge, commits });
+  });
+
+  app.post("/api/agents/:slug/pull", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(await hub.pullAgent(c.get("user"), c.req.param("slug"), body.target_model));
+  });
+
+  app.post("/api/agents/:slug/rollback", async (c) => {
+    const body = await c.req.json();
+    const agent = await hub.rollback(c.get("user"), c.req.param("slug"), String(body.commitId ?? ""));
+    return c.json({ agent });
+  });
+
+  app.get("/api/agents/:slug/export", async (c) => c.json(await hub.exportAgent(c.get("user"), c.req.param("slug"))));
+
+  app.post("/api/agents/:slug/fork", async (c) => c.json({ agent: await hub.forkAgent(c.get("user"), c.req.param("slug")) }));
+
+  app.post("/api/agents/:slug/summarize", async (c) => c.json(await hub.summarizeAgent(c.get("user"), { agentSlug: c.req.param("slug") })));
+
+  app.post("/api/digest", async (c) => {
+    const body = await c.req.json();
+    return c.json(await hub.summarizeAgent(c.get("user"), { category: String(body.category ?? "") }));
+  });
+
+  app.post("/api/agents/:slug/memories", async (c) => {
+    const body = await c.req.json();
+    const memory = await hub.commitMemory(c.get("user"), {
+      agentSlug: c.req.param("slug"),
+      title: String(body.title ?? ""),
+      content: String(body.content ?? ""),
+      scope: body.scope === "private" ? "private" : "shared",
+      tags: body.tags,
+      category: body.category,
+    });
+    return c.json({ memory });
+  });
+
+  app.post("/api/agents/:slug/knowledge", async (c) => {
+    const body = await c.req.json();
+    const item = await hub.addKnowledgeNote(c.get("user"), {
+      agentSlug: c.req.param("slug"),
+      title: String(body.title ?? ""),
+      content: String(body.content ?? ""),
+      tags: body.tags,
+      category: body.category,
+    });
+    return c.json({ item });
+  });
+
+  app.post("/api/knowledge/upload", async (c) => {
+    const form = await c.req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new AppError("缺少文件");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const item = await hub.uploadKnowledgeFile(c.get("user"), {
+      agentSlug: String(form.get("agent_slug") ?? "") || undefined,
+      title: String(form.get("title") ?? "") || undefined,
+      fileName: file.name,
+      mimeType: file.type,
+      bytes,
+      extractedText: String(form.get("extracted_text") ?? "") || undefined,
+      tags: String(form.get("tags") ?? "")
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      category: String(form.get("category") ?? "") || undefined,
+    });
+    return c.json({ item });
+  });
+
+  app.get("/api/search", async (c) => {
+    return c.json(
+      await hub.searchKnowledge(c.get("user"), {
+        query: c.req.query("q") ?? "",
+        agentSlug: c.req.query("agent_slug") || undefined,
+        includeArchived: c.req.query("include_archived") === "true",
+      }),
+    );
+  });
+
+  app.post("/api/archive", async (c) => {
+    const body = await c.req.json();
+    const item = await hub.archiveItem(c.get("user"), body.kind, String(body.id ?? ""), Boolean(body.archived));
+    return c.json({ item });
+  });
+
+  app.post("/api/expand", async (c) => {
+    const body = await c.req.json();
+    return c.json(await hub.expandDetail(c.get("user"), String(body.kind ?? ""), String(body.id ?? "")));
+  });
+
+  app.get("/api/tokens", async (c) => c.json({ tokens: await hub.listTokens(c.get("user")) }));
+  app.post("/api/tokens", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json(await hub.createToken(c.get("user"), String(body.name ?? "MCP Token")));
+  });
+  app.post("/api/tokens/:id/revoke", async (c) => c.json({ token: await hub.revokeToken(c.get("user"), c.req.param("id")) }));
+
+  app.onError((error, c) => {
+    const err = error as AppError;
+    const status = err.status ?? 500;
+    return c.json({ error: err.message || "服务器错误" }, status as 400);
+  });
+
+  return app;
+}
