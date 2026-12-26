@@ -47,7 +47,7 @@ export function App() {
   }, [bootKey]);
 
   if (!ready) {
-    return <div className="grid min-h-screen place-items-center text-muted">正在加载 athelenena…</div>;
+    return <div className="grid min-h-screen place-items-center font-mono text-muted">$ 正在加载 athelenena…</div>;
   }
 
   if (bootError || !config) {

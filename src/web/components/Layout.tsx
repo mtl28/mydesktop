@@ -7,10 +7,10 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
       <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-sm font-semibold text-white">AH</div>
+            <div className="grid h-9 w-9 place-items-center rounded-md border border-accent bg-accent-soft text-sm font-semibold text-accent">AH</div>
             <div>
               <div className="text-base font-semibold">athelenena</div>
-              <div className="text-xs text-muted">GitHub for Agents · 跨平台同步中枢</div>
+              <div className="text-xs text-muted">~/agents · 跨平台同步中枢</div>
             </div>
           </div>
           <nav className="flex items-center gap-2 text-sm">
