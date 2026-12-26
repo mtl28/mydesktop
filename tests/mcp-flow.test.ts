@@ -9,7 +9,7 @@ describe("MCP tool flow", () => {
       capabilities: {},
       clientInfo: { name: "vitest", version: "0.0.1" },
     });
-    expect(init.json.result?.serverInfo?.name).toBe("mydesktop");
+    expect(init.json.result?.serverInfo?.name).toBe("athelenena");
 
     const listed = await mcp(app, "tools/list", {});
     const names = (listed.json.result?.tools ?? []).map((tool) => tool.name);
@@ -22,12 +22,15 @@ describe("MCP tool flow", () => {
       "expand_detail",
       "archive_item",
       "summarize_agent",
+      "save_note",
+      "search_notes",
+      "get_note",
     ]);
   });
 
   it("runs push -> commit_memory -> pull -> search -> expand -> archive -> summarize", async () => {
     const { app } = await createTestApp();
-    const knowledgeBody = `产品手册：mydesktop 支持跨平台同步。${"检索关键词 zebra-token 出现在知识库正文中。".repeat(12)}`;
+    const knowledgeBody = `产品手册：athelenena 支持跨平台同步。${"检索关键词 zebra-token 出现在知识库正文中。".repeat(12)}`;
 
     const pushed = await callTool(app, "push_agent", {
       name: "研究助理",

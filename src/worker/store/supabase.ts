@@ -12,13 +12,15 @@ import type {
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  NoteFolderRecord,
+  NoteRecord,
   ProviderRecord,
   SearchHit,
   Skill,
   TokenRecord,
   UserRecord,
 } from "../../shared/types";
-import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate";
 import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
 
 export class SupabaseStore implements DataStore {
@@ -396,6 +398,56 @@ export class SupabaseStore implements DataStore {
     if (error) throw error;
     return message;
   }
+
+  async listNotes(userId: string, includeArchived = false): Promise<NoteRecord[]> {
+    let query = this.client.from("notes").select("*").eq("user_id", userId).order("updated_at", { ascending: false });
+    if (!includeArchived) query = query.eq("is_archived", false);
+    const { data, error } = await query;
+    if (error) throw error;
+    return Promise.all((data ?? []).map(mapNote).map(hydrateNote));
+  }
+
+  async getNote(userId: string, id: string): Promise<NoteRecord | null> {
+    const { data, error } = await this.client.from("notes").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? hydrateNote(mapNote(data)) : null;
+  }
+
+  async getNoteBySlug(userId: string, slug: string): Promise<NoteRecord | null> {
+    const { data, error } = await this.client.from("notes").select("*").eq("user_id", userId).eq("slug", slug).maybeSingle();
+    if (error) throw error;
+    return data ? hydrateNote(mapNote(data)) : null;
+  }
+
+  async saveNote(note: NoteRecord): Promise<NoteRecord> {
+    const stored = { ...unmapNote(note), content: note.contentGzip ? "" : note.content };
+    const { error } = await this.client.from("notes").upsert(stored);
+    if (error) throw error;
+    return note;
+  }
+
+  async listNoteFolders(userId: string): Promise<NoteFolderRecord[]> {
+    const { data, error } = await this.client.from("note_folders").select("*").eq("user_id", userId).order("path", { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map(mapNoteFolder);
+  }
+
+  async saveNoteFolder(folder: NoteFolderRecord): Promise<NoteFolderRecord> {
+    const { data: existing } = await this.client
+      .from("note_folders")
+      .select("*")
+      .eq("user_id", folder.userId)
+      .eq("path", folder.path)
+      .maybeSingle();
+    if (existing) return mapNoteFolder(existing);
+    const { data, error } = await this.client
+      .from("note_folders")
+      .insert({ id: folder.id, user_id: folder.userId, path: folder.path, created_at: folder.createdAt })
+      .select("*")
+      .single();
+    if (error) throw error;
+    return mapNoteFolder(data);
+  }
 }
 
 function mapCategory(row: Record<string, unknown>): CategoryRecord {
@@ -708,5 +760,66 @@ function unmapChatMessage(message: ChatMessageRecord) {
     original_bytes: message.originalBytes,
     compressed_bytes: message.compressedBytes,
     created_at: message.createdAt,
+  };
+}
+
+function mapNote(row: Record<string, unknown>): NoteRecord {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    slug: String(row.slug),
+    title: String(row.title),
+    folder: String(row.folder ?? ""),
+    tags: (row.tags as string[]) ?? [],
+    isStarred: Boolean(row.is_starred),
+    isArchived: Boolean(row.is_archived),
+    visibility: row.visibility === "shared" ? "shared" : "private",
+    sourcePlatform: String(row.source_platform ?? ""),
+    sourceModel: String(row.source_model ?? ""),
+    sourceAgentId: (row.source_agent_id as string | null) ?? null,
+    citationRef: String(row.citation_ref ?? ""),
+    wikilinks: (row.wikilinks as string[]) ?? [],
+    excerpt: String(row.excerpt ?? ""),
+    content: String(row.content ?? ""),
+    contentGzip: (row.content_gzip as string | null) ?? null,
+    originalBytes: Number(row.original_bytes ?? 0),
+    compressedBytes: Number(row.compressed_bytes ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function unmapNote(note: NoteRecord) {
+  return {
+    id: note.id,
+    user_id: note.userId,
+    slug: note.slug,
+    title: note.title,
+    folder: note.folder,
+    tags: note.tags,
+    is_starred: note.isStarred,
+    is_archived: note.isArchived,
+    visibility: note.visibility,
+    source_platform: note.sourcePlatform,
+    source_model: note.sourceModel,
+    source_agent_id: note.sourceAgentId,
+    citation_ref: note.citationRef,
+    wikilinks: note.wikilinks,
+    excerpt: note.excerpt,
+    content: note.content,
+    content_gzip: note.contentGzip,
+    original_bytes: note.originalBytes,
+    compressed_bytes: note.compressedBytes,
+    created_at: note.createdAt,
+    updated_at: note.updatedAt,
+  };
+}
+
+function mapNoteFolder(row: Record<string, unknown>): NoteFolderRecord {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    path: String(row.path),
+    createdAt: String(row.created_at),
   };
 }

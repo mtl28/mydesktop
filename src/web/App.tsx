@@ -8,6 +8,7 @@ import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 import { McpConnectPage } from "./pages/McpConnect";
 import { ModelsPage } from "./pages/Models";
+import { NotesVaultPage } from "./pages/NotesVault";
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -25,7 +26,7 @@ export function App() {
   }, []);
 
   if (!ready || !config) {
-    return <div className="grid min-h-screen place-items-center text-muted">正在加载 mydesktop…</div>;
+    return <div className="grid min-h-screen place-items-center text-muted">正在加载 athelenena…</div>;
   }
 
   return (
@@ -44,6 +45,7 @@ export function App() {
         <Route index element={<DashboardPage />} />
         <Route path="chat" element={<ChatWorkbenchPage />} />
         <Route path="models" element={<ModelsPage />} />
+        <Route path="notes" element={<NotesVaultPage />} />
         <Route path="agents/:slug" element={<AgentWorkspacePage />} />
         <Route path="mcp" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
       </Route>

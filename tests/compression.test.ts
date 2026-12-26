@@ -16,7 +16,7 @@ describe("gzip compression", () => {
   });
 
   it("saves bytes for large repetitive payloads", async () => {
-    const original = `${"persona and knowledge chunk\n".repeat(80)}项目决策：统一使用 mydesktop 作为 Agent 仓库。`;
+    const original = `${"persona and knowledge chunk\n".repeat(80)}项目决策：统一使用 athelenena 作为 Agent 仓库。`;
     const packed = await maybeCompressText(original);
     expect(packed.originalBytes).toBe(utf8Bytes(original));
     expect(packed.saved).toBe(true);

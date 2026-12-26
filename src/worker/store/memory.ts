@@ -10,12 +10,14 @@ import type {
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  NoteFolderRecord,
+  NoteRecord,
   ProviderRecord,
   SearchHit,
   TokenRecord,
   UserRecord,
 } from "../../shared/types";
-import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate";
 import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
 
 export class MemoryStore implements DataStore {
@@ -31,6 +33,8 @@ export class MemoryStore implements DataStore {
   providers = new Map<string, ProviderRecord>();
   chatSessions = new Map<string, ChatSessionRecord>();
   chatMessages = new Map<string, ChatMessageRecord>();
+  notes = new Map<string, NoteRecord>();
+  noteFolders = new Map<string, NoteFolderRecord>();
 
   async getUserById(userId: string): Promise<UserRecord | null> {
     return this.users.get(userId) ?? null;
@@ -308,11 +312,48 @@ export class MemoryStore implements DataStore {
     this.chatMessages.set(message.id, message);
     return message;
   }
+
+  async listNotes(userId: string, includeArchived = false): Promise<NoteRecord[]> {
+    const rows = [...this.notes.values()]
+      .filter((item) => item.userId === userId)
+      .filter((item) => includeArchived || !item.isArchived)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return Promise.all(rows.map(hydrateNote));
+  }
+
+  async getNote(userId: string, id: string): Promise<NoteRecord | null> {
+    const note = this.notes.get(id);
+    if (!note || note.userId !== userId) return null;
+    return hydrateNote(note);
+  }
+
+  async getNoteBySlug(userId: string, slug: string): Promise<NoteRecord | null> {
+    const note = [...this.notes.values()].find((item) => item.userId === userId && item.slug === slug);
+    return note ? hydrateNote(note) : null;
+  }
+
+  async saveNote(note: NoteRecord): Promise<NoteRecord> {
+    this.notes.set(note.id, note);
+    return note;
+  }
+
+  async listNoteFolders(userId: string): Promise<NoteFolderRecord[]> {
+    return [...this.noteFolders.values()]
+      .filter((item) => item.userId === userId)
+      .sort((a, b) => a.path.localeCompare(b.path, "zh"));
+  }
+
+  async saveNoteFolder(folder: NoteFolderRecord): Promise<NoteFolderRecord> {
+    const existing = [...this.noteFolders.values()].find((item) => item.userId === folder.userId && item.path === folder.path);
+    if (existing) return existing;
+    this.noteFolders.set(folder.id, folder);
+    return folder;
+  }
 }
 
 export const DEMO_USER: UserRecord = {
   id: "00000000-0000-4000-8000-000000000001",
-  email: "demo@mydesktop.local",
+  email: "demo@athelenena.local",
   displayName: "演示用户",
 };
 
@@ -338,7 +379,10 @@ async function seedDemoStore(store: MemoryStore) {
   const { AgentHub } = await import("../services");
   const hub = new AgentHub(store);
   const existing = await store.getAgentBySlug(DEMO_USER.id, "research-aide");
-  if (existing) return;
+  if (existing) {
+    await seedDemoNotes(store);
+    return;
+  }
   await hub.pushAgent(DEMO_USER, {
     name: "研究助理",
     slug: "research-aide",
@@ -353,7 +397,7 @@ async function seedDemoStore(store: MemoryStore) {
   await hub.commitMemory(DEMO_USER, {
     agentSlug: "research-aide",
     title: "项目决策",
-    content: "mydesktop 作为 Agent 仓库：对话里 push / pull，Web 端管理版本与知识库。",
+    content: "athelenena 作为 Agent 仓库：对话里 push / pull，Web 端管理版本与知识库。",
     scope: "shared",
     tags: ["decision"],
   });
@@ -362,5 +406,79 @@ async function seedDemoStore(store: MemoryStore) {
     title: "上手说明",
     content: "在 MCP 连接页创建 Token，把 /mcp 配到 Claude、ChatGPT 或 Cursor。pull_agent 返回精简包，需要原文时再 expand_detail。",
     tags: ["guide"],
+  });
+  await seedDemoNotes(store);
+}
+
+async function seedDemoNotes(store: MemoryStore) {
+  const existing = await store.getNoteBySlug(DEMO_USER.id, "transformer-jingdu");
+  if (existing) return;
+  const { NotesVault } = await import("../notes");
+  const vault = new NotesVault(store);
+  const agent = await store.getAgentBySlug(DEMO_USER.id, "research-aide");
+  await vault.saveNote(DEMO_USER, {
+    title: "Transformer 精读",
+    slug: "transformer-jingdu",
+    folder: "论文精读/LLM",
+    tags: ["transformer", "paper"],
+    isStarred: true,
+    sourcePlatform: "ChatGPT",
+    sourceModel: "gpt-4.1",
+    sourceAgentId: agent?.id ?? null,
+    citationRef: "Vaswani et al., Attention Is All You Need, 2017",
+    content: `# Transformer 精读
+
+核心结论：序列建模可以完全依赖注意力，而不再依赖循环结构。
+
+关键公式见 [[注意力机制推导]]。反向传播细节见 [[反向传播要点]]。
+
+\`\`\`text
+Encoder: Self-Attention + FFN
+Decoder: Masked Self-Attention + Cross-Attention + FFN
+\`\`\`
+`,
+  });
+  await vault.saveNote(DEMO_USER, {
+    title: "注意力机制推导",
+    slug: "attention-derivation",
+    folder: "数学推导",
+    tags: ["attention", "latex"],
+    isStarred: true,
+    sourcePlatform: "Claude",
+    sourceModel: "claude-sonnet-4-5",
+    sourceAgentId: agent?.id ?? null,
+    citationRef: "https://arxiv.org/abs/1706.03762",
+    content: `# 注意力机制推导
+
+缩放点积注意力定义为：
+
+$$
+\\mathrm{Attention}(Q,K,V)=\\mathrm{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V
+$$
+
+其中 $d_k$ 是 key 的维度。除以 $\\sqrt{d_k}$ 是为了避免点积过大导致 softmax 饱和。
+
+该推导服务于 [[Transformer 精读]]。
+`,
+  });
+  await vault.saveNote(DEMO_USER, {
+    title: "反向传播要点",
+    slug: "backprop-notes",
+    folder: "数学推导",
+    tags: ["calculus", "training"],
+    sourcePlatform: "athelenena",
+    sourceModel: "demo-mock",
+    sourceAgentId: agent?.id ?? null,
+    citationRef: "Goodfellow et al., Deep Learning",
+    content: `# 反向传播要点
+
+对损失 $L$ 与参数 $\\theta$：
+
+$$
+\\frac{\\partial L}{\\partial \\theta}=\\frac{\\partial L}{\\partial h}\\frac{\\partial h}{\\partial \\theta}
+$$
+
+注意力层的梯度同样沿 [[注意力机制推导]] 中的 softmax 与矩阵乘法回传。
+`,
   });
 }

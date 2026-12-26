@@ -40,7 +40,7 @@ export function McpConnectPage({ publicOrigin }: { publicOrigin: string }) {
 
   const claudeConfig = `{
   "mcpServers": {
-    "mydesktop": {
+    "athelenena": {
       "url": "${endpoint}",
       "headers": {
         "Authorization": "Bearer ${freshToken || "<YOUR_API_TOKEN>"}"
@@ -51,7 +51,7 @@ export function McpConnectPage({ publicOrigin }: { publicOrigin: string }) {
 
   const cursorConfig = `{
   "mcpServers": {
-    "mydesktop": {
+    "athelenena": {
       "url": "${endpoint}",
       "headers": {
         "Authorization": "Bearer ${freshToken || "<YOUR_API_TOKEN>"}"
@@ -125,7 +125,7 @@ export function McpConnectPage({ publicOrigin }: { publicOrigin: string }) {
         body={`ChatGPT 连接器 / Apps SDK 使用同一 Streamable HTTP 端点：\n1. 打开 ChatGPT → 设置 → 连接器 / MCP\n2. 添加自定义连接器，URL 填写 ${endpoint}\n3. 认证方式选择自定义 Header：Authorization = Bearer <token>\n4. 连接成功后即可调用 list_agents、pull_agent、push_agent 等工具。`}
         onCopy={() => void copy("chatgpt", endpoint)}
       />
-      <Guide title="Cursor" body={`在 Cursor Settings → MCP 中添加：\n${cursorConfig}\n保存后启用 mydesktop，即可在对话中同步 Agent。`} onCopy={() => void copy("cursor", cursorConfig)} />
+      <Guide title="Cursor" body={`在 Cursor Settings → MCP 中添加：\n${cursorConfig}\n保存后启用 athelenena，即可在对话中同步 Agent。`} onCopy={() => void copy("cursor", cursorConfig)} />
       {copied ? <div className="text-sm text-accent">已复制 {copied}</div> : null}
     </div>
   );

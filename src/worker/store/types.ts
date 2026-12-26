@@ -8,6 +8,8 @@ import type {
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  NoteFolderRecord,
+  NoteRecord,
   ProviderRecord,
   SearchHit,
   TokenRecord,
@@ -18,6 +20,10 @@ export interface ListAgentsFilter {
   category?: string;
   tag?: string;
   query?: string;
+  includeArchived?: boolean;
+}
+
+export interface ListNotesFilter {
   includeArchived?: boolean;
 }
 
@@ -73,4 +79,11 @@ export interface DataStore {
   saveChatSession(session: ChatSessionRecord): Promise<ChatSessionRecord>;
   listChatMessages(userId: string, sessionId: string): Promise<ChatMessageRecord[]>;
   saveChatMessage(message: ChatMessageRecord): Promise<ChatMessageRecord>;
+
+  listNotes(userId: string, includeArchived?: boolean): Promise<NoteRecord[]>;
+  getNote(userId: string, id: string): Promise<NoteRecord | null>;
+  getNoteBySlug(userId: string, slug: string): Promise<NoteRecord | null>;
+  saveNote(note: NoteRecord): Promise<NoteRecord>;
+  listNoteFolders(userId: string): Promise<NoteFolderRecord[]>;
+  saveNoteFolder(folder: NoteFolderRecord): Promise<NoteFolderRecord>;
 }

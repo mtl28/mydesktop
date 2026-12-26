@@ -1,6 +1,6 @@
 # Equivalent Wrangler config. Prefer wrangler.jsonc when both exist.
 # Copy to wrangler.toml only if you are not using wrangler.jsonc.
-name = "mydesktop"
+name = "athelenena"
 main = "./src/worker/index.ts"
 compatibility_date = "2026-12-25"
 compatibility_flags = ["nodejs_compat"]
@@ -16,5 +16,5 @@ enabled = true
 
 # Custom domain binding:
 # [[routes]]
-# pattern = "mydesktop.example.com"
+# pattern = "athelenena.example.com"
 # custom_domain = true

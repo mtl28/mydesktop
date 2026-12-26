@@ -27,7 +27,7 @@ export function LoginPage({ onAuthed }: { onAuthed: () => void }) {
     <div className="grid min-h-screen place-items-center px-4">
       <form onSubmit={onSubmit} className="w-full max-w-md rounded-2xl border border-line bg-white p-8 shadow-sm">
         <div className="mb-6">
-          <div className="text-sm text-accent">mydesktop</div>
+          <div className="text-sm text-accent">athelenena</div>
           <h1 className="mt-1 text-2xl font-semibold">{mode === "login" ? "登录 Agent 仓库" : "创建账号"}</h1>
           <p className="mt-2 text-sm text-muted">使用 Supabase Auth 登录后，即可管理 Agent、记忆与知识库。</p>
         </div>

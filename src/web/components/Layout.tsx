@@ -4,12 +4,12 @@ import { signOut } from "../api";
 export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedOut: () => void }) {
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-sm font-semibold text-white">MD</div>
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-sm font-semibold text-white">AH</div>
             <div>
-              <div className="text-base font-semibold">mydesktop</div>
+              <div className="text-base font-semibold">athelenena</div>
               <div className="text-xs text-muted">GitHub for Agents · 跨平台同步中枢</div>
             </div>
           </div>
@@ -22,6 +22,9 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
             </NavLink>
             <NavLink to="/models" className={navClass}>
               模型配置
+            </NavLink>
+            <NavLink to="/notes" className={navClass}>
+              笔记库
             </NavLink>
             <NavLink to="/mcp" className={navClass}>
               MCP 连接

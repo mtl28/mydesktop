@@ -1,7 +1,7 @@
 export type Visibility = "private" | "shared";
 export type MemoryScope = "shared" | "private";
 export type TargetModel = "claude" | "gpt" | "gemini" | "generic";
-export type ItemKind = "agent" | "memory" | "knowledge" | "chat";
+export type ItemKind = "agent" | "memory" | "knowledge" | "chat" | "note";
 export type ProviderPreset = "openai" | "anthropic" | "gemini" | "deepseek" | "openrouter" | "custom" | "demo";
 export type ChatRole = "system" | "user" | "assistant";
 export type ExpandKind = "memory" | "knowledge" | "commit" | "agent";
@@ -231,6 +231,37 @@ export interface ChatContextBundle {
   agentSlug: string | null;
   memoryIds: string[];
   knowledgeIds: string[];
+}
+
+export interface NoteRecord {
+  id: string;
+  userId: string;
+  slug: string;
+  title: string;
+  folder: string;
+  tags: string[];
+  isStarred: boolean;
+  isArchived: boolean;
+  visibility: Visibility;
+  sourcePlatform: string;
+  sourceModel: string;
+  sourceAgentId: string | null;
+  citationRef: string;
+  wikilinks: string[];
+  excerpt: string;
+  content: string;
+  contentGzip: string | null;
+  originalBytes: number;
+  compressedBytes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteFolderRecord {
+  id: string;
+  userId: string;
+  path: string;
+  createdAt: string;
 }
 
 export interface EnvBindings {

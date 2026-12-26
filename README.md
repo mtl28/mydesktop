@@ -1,6 +1,8 @@
-# mydesktop
+# athelenena
 
 **GitHub for Agents**：跨平台 Agent / Bot 仓库、记忆与知识中枢。你可以在 ChatGPT、Claude、Gemini、Cursor 等平台之间，通过对话完成类似 `git push` / `git pull` 的同步，并用 Web 界面管理版本、知识库与 MCP 连接。
+
+产品展示名为 **athelenena**。GitHub 仓库仍为 [`mtl28/mydesktop`](https://github.com/mtl28/mydesktop)。
 
 未配置 Supabase 时，Worker 会进入**演示模式**（内存存储 + 演示用户），便于本地体验。正式使用请接上 Supabase 免费档。
 
@@ -15,6 +17,7 @@
 - 双层压缩：存储层 gzip（Workers 可用的 `CompressionStream`），上下文层 `pull_agent` 返回精简包，`expand_detail` 按需展开原文
 - Remote MCP（`/mcp`，Streamable HTTP），Bearer Token 认证
 - 内置多模型对话工作台（BYOK）：可配置 OpenAI / Claude / Gemini / DeepSeek / OpenRouter / 自定义兼容接口，并挂载 Agent 上下文
+- 类 Obsidian 学术笔记库：文件夹、标签、星标、LaTeX、`[[wikilinks]]`、反向链接，以及从对话一键「记为笔记」
 - 中文 Web 管理界面
 
 ## 本地运行
@@ -42,7 +45,8 @@ npm run build
 2. 打开 **SQL Editor**，按顺序完整执行：
    - [`supabase/migrations/20251226000000_init.sql`](supabase/migrations/20251226000000_init.sql)
    - [`supabase/migrations/20251226010000_chat_byok.sql`](supabase/migrations/20251226010000_chat_byok.sql)
-   两份脚本都是幂等的，可重复执行。
+   - [`supabase/migrations/20251226020000_notes_vault.sql`](supabase/migrations/20251226020000_notes_vault.sql)
+   这些脚本都是幂等的，可重复执行。
 3. 在 **Authentication → Providers** 中启用 Email。
 4. 在 **Storage** 中确认已存在私有 bucket `knowledge-files`（迁移脚本会创建）。
 5. 复制 Project URL、`anon` key、`service_role` key。
@@ -107,14 +111,14 @@ npm run deploy
 
 ```jsonc
 "routes": [
-  { "pattern": "mydesktop.example.com", "custom_domain": true }
+  { "pattern": "athelenena.example.com", "custom_domain": true }
 ]
 ```
 
 3. 再次执行 `npm run deploy`。
-4. 把 `PUBLIC_ORIGIN` 设为 `https://mydesktop.example.com`，方便 MCP 连接页展示正确地址。
+4. 把 `PUBLIC_ORIGIN` 设为 `https://athelenena.example.com`，方便 MCP 连接页展示正确地址。
 
-也可在 Cloudflare Dashboard → Workers → mydesktop → Settings → Domains & Routes 中手动添加 Custom Domain。
+也可在 Cloudflare Dashboard → Workers → athelenena → Settings → Domains & Routes 中手动添加 Custom Domain。
 
 ## 内置多模型对话（BYOK）
 
@@ -132,6 +136,21 @@ Worker 会按提供商调用：
 - Anthropic：Messages API
 - Gemini：`generateContent` / `streamGenerateContent`
 
+## 学术笔记库
+
+1. 打开 **笔记库**，用左侧文件夹树、标签和星标筛选笔记。
+2. 编辑器支持 Markdown、代码块，以及 KaTeX 渲染的 `$...$` / `$$...$$` 公式。
+3. 使用 `[[笔记标题]]` 建立双向链接；点击可跳转或创建缺失笔记。右侧/下方会显示反向链接。
+4. 可导出 Obsidian 兼容的 `.md`（含 YAML frontmatter）。
+5. 在 **对话工作台** 的助手回复上点击 **记为笔记**，选择文件夹、标签和引用后写入笔记库。
+6. 演示模式会预置 3 篇学术样例笔记，其中包含 LaTeX 推导和 wikilink。
+
+外部平台可通过 MCP 记笔记：
+
+- `save_note`：保存回答/推导，自动解析 wikilink 并 gzip 压缩
+- `search_notes`：按关键词、文件夹、标签、星标检索，默认排除归档
+- `get_note`：解压返回全文与反向链接
+
 ## 连接 Claude / ChatGPT / Cursor
 
 1. 打开 Web 界面的 **MCP 连接** 页。
@@ -147,8 +166,8 @@ Worker 会按提供商调用：
 ```json
 {
   "mcpServers": {
-    "mydesktop": {
-      "url": "https://mydesktop.example.com/mcp",
+    "athelenena": {
+      "url": "https://athelenena.example.com/mcp",
       "headers": {
         "Authorization": "Bearer md_xxx"
       }
@@ -160,7 +179,7 @@ Worker 会按提供商调用：
 ### ChatGPT
 
 1. 打开 ChatGPT 设置中的连接器 / MCP。
-2. 添加自定义连接器，URL 填 `https://mydesktop.example.com/mcp`。
+2. 添加自定义连接器，URL 填 `https://athelenena.example.com/mcp`。
 3. 使用自定义 Header：`Authorization: Bearer md_xxx`。
 4. 连接后即可调用 `list_agents`、`pull_agent`、`push_agent` 等工具。
 
@@ -180,8 +199,11 @@ Cursor Settings → MCP，加入与上面相同的 `mcpServers` 配置，保存�
 | `expand_detail` | 按 ID 展开完整原文 |
 | `archive_item` | 归档或取消归档 |
 | `summarize_agent` | 生成交接摘要或分类汇总 |
+| `save_note` | 把回答或推导写入学术笔记库 |
+| `search_notes` | 检索笔记库 |
+| `get_note` | 读取笔记全文与反向链接 |
 
-推荐对话节奏：`pull_agent` 拿到精简包 → 需要细节时 `expand_detail` → 有新结论时 `commit_memory` / `push_agent`。
+推荐对话节奏：`pull_agent` 拿到精简包 → 需要细节时 `expand_detail` → 有新结论时 `commit_memory` / `push_agent`。值得长期保存的推导或论文笔记，再用 `save_note` 写入笔记库。
 
 ## 目录结构
 

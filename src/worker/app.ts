@@ -4,6 +4,7 @@ import type { EnvBindings, UserRecord } from "../shared/types";
 import { resolveMcpUser, resolveWebUser } from "./auth";
 import { corsHeaders, handleMcpRequest } from "./mcp/server";
 import { ChatWorkbench, streamChat } from "./chat";
+import { NotesVault } from "./notes";
 import { AgentHub, AppError } from "./services";
 import type { DataStore } from "./store/types";
 
@@ -11,12 +12,14 @@ type Variables = {
   user: UserRecord;
   hub: AgentHub;
   chat: ChatWorkbench;
+  notes: NotesVault;
 };
 
 export function createApp(store: DataStore, env: EnvBindings = {}) {
   const app = new Hono<{ Bindings: EnvBindings; Variables: Variables }>();
   const hub = new AgentHub(store, env);
   const chat = new ChatWorkbench(store, hub);
+  const notes = new NotesVault(store);
 
   app.use(
     "*",
@@ -30,7 +33,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   app.get("/api/health", (c) =>
     c.json({
       ok: true,
-      name: "mydesktop",
+      name: "athelenena",
       supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
       embeddings: Boolean(env.OPENAI_API_KEY),
     }),
@@ -48,7 +51,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   app.all("/mcp", async (c) => {
     try {
       const user = await resolveMcpUser(c.req.raw, hub, env, store);
-      return handleMcpRequest({ request: c.req.raw, hub, user });
+      return handleMcpRequest({ request: c.req.raw, hub, notes, user });
     } catch (error) {
       const err = error as AppError;
       return new Response(JSON.stringify({ error: err.message }), {
@@ -64,6 +67,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
     c.set("user", user);
     c.set("hub", hub);
     c.set("chat", chat);
+    c.set("notes", notes);
     await next();
   });
 
@@ -272,6 +276,37 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   app.post("/api/chat/sessions/:id/archive", async (c) => {
     const body = await c.req.json().catch(() => ({}));
     return c.json({ session: await chat.archiveSession(c.get("user"), c.req.param("id"), body.archived !== false) });
+  });
+
+  app.get("/api/notes", async (c) =>
+    c.json({
+      notes: await notes.listNotes(c.get("user"), {
+        query: c.req.query("q") || undefined,
+        folder: c.req.query("folder") || undefined,
+        tag: c.req.query("tag") || undefined,
+        starred: c.req.query("starred") === "true",
+        includeArchived: c.req.query("include_archived") === "true",
+      }),
+    }),
+  );
+  app.get("/api/notes/folders", async (c) => c.json({ folders: await notes.listFolders(c.get("user")) }));
+  app.post("/api/notes/folders", async (c) => {
+    const body = await c.req.json();
+    return c.json(await notes.createFolder(c.get("user"), String(body.path ?? "")));
+  });
+  app.get("/api/notes/resolve/:title", async (c) => {
+    const found = await notes.resolveWikilink(c.get("user"), decodeURIComponent(c.req.param("title")));
+    return c.json({ note: found });
+  });
+  app.post("/api/notes", async (c) => {
+    const body = await c.req.json();
+    return c.json({ note: await notes.saveNote(c.get("user"), body) });
+  });
+  app.get("/api/notes/:id/export", async (c) => c.json(await notes.exportMarkdown(c.get("user"), c.req.param("id"))));
+  app.get("/api/notes/:id", async (c) => c.json(await notes.getNote(c.get("user"), c.req.param("id"))));
+  app.patch("/api/notes/:id", async (c) => {
+    const body = await c.req.json();
+    return c.json({ note: await notes.updateNoteMeta(c.get("user"), c.req.param("id"), body) });
   });
 
   app.onError((error, c) => {

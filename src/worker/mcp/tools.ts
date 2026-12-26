@@ -119,4 +119,50 @@ export const MCP_TOOLS = [
       },
     },
   },
+  {
+    name: "save_note",
+    description: "把有价值的回答或推导保存到学术笔记库。支持文件夹、标签、引用、可见性，并自动 gzip 压缩正文。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        content: { type: "string" },
+        folder: { type: "string", description: "层级路径，如 论文精读/LLM 或 数学推导" },
+        tags: { type: "array", items: { type: "string" } },
+        citation_ref: { type: "string", description: "论文标题 / DOI / URL" },
+        visibility: { type: "string", enum: ["private", "shared"] },
+        source_platform: { type: "string" },
+        source_model: { type: "string" },
+        source_agent_id: { type: "string" },
+        starred: { type: "boolean" },
+      },
+      required: ["title", "content"],
+    },
+  },
+  {
+    name: "search_notes",
+    description: "按关键词、文件夹、标签、星标检索笔记。默认排除已归档笔记。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string" },
+        folder: { type: "string" },
+        tag: { type: "string" },
+        starred: { type: "boolean" },
+        include_archived: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "get_note",
+    description: "解压并返回笔记全文、元数据与反向链接。可用 id、slug 或标题定位。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        slug: { type: "string" },
+        title: { type: "string" },
+      },
+    },
+  },
 ] as const;

@@ -22,7 +22,7 @@ export async function assembleChatContext(options: {
   if (!options.agent) {
     return {
       targetModel,
-      systemPrompt: "You are a helpful assistant inside mydesktop. Answer clearly and concisely.",
+      systemPrompt: "You are a helpful assistant inside athelenena. Answer clearly and concisely.",
       agentSlug: null,
       memoryIds: [],
       knowledgeIds: [],

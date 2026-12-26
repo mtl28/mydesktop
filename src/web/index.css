@@ -2,13 +2,14 @@
 
 @theme {
   --font-sans: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #14211f;
-  --color-muted: #5b6b68;
-  --color-line: #d7e3df;
-  --color-paper: #f4f7f6;
+  --color-ink: #1c1530;
+  --color-muted: #6b6280;
+  --color-line: #e4dcf0;
+  --color-paper: #f6f3fb;
   --color-card: #ffffff;
-  --color-accent: #0f766e;
-  --color-accent-soft: #ccfbf1;
+  --color-accent: #6d28d9;
+  --color-accent-soft: #ede9fe;
+  --color-accent-strong: #5b21b6;
 }
 
 html,
@@ -19,7 +20,9 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-paper);
+  background:
+    radial-gradient(1200px 480px at 10% -10%, rgba(109, 40, 217, 0.08), transparent 55%),
+    var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
@@ -29,4 +32,51 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, white);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
+.bg-accent:hover {
+  background: var(--color-accent-strong);
+}
+
+.prose-note h1,
+.prose-note h2,
+.prose-note h3 {
+  font-weight: 650;
+  margin: 0.8em 0 0.4em;
+}
+
+.prose-note p,
+.prose-note ul,
+.prose-note ol {
+  margin: 0.5em 0;
+}
+
+.prose-note .wikilink {
+  color: var(--color-accent);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.prose-note .note-code {
+  overflow: auto;
+  border-radius: 0.75rem;
+  background: #1c1530;
+  color: #f5f3ff;
+  padding: 0.75rem 1rem;
+}
+
+.prose-note .katex-display {
+  overflow-x: auto;
+  padding: 0.4rem 0;
 }

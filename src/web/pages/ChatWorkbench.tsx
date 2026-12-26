@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, getAccessToken } from "../api";
 
 interface Agent {
+  id: string;
   slug: string;
   name: string;
 }
@@ -45,6 +46,14 @@ export function ChatWorkbenchPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
+  const [noteDraft, setNoteDraft] = useState<{
+    title: string;
+    content: string;
+    folder: string;
+    tags: string;
+    citationRef: string;
+    sourceModel: string;
+  } | null>(null);
 
   const current = useMemo(() => sessions.find((item) => item.id === sessionId) ?? null, [sessions, sessionId]);
 
@@ -185,6 +194,39 @@ export function ChatWorkbenchPage() {
     setNotice("已根据对话更新交接摘要");
   }
 
+  function openNoteCapture(message: Message) {
+    const provider = providers.find((item) => item.id === providerId);
+    setNoteDraft({
+      title: message.content.replace(/\s+/g, " ").slice(0, 32) || "对话笔记",
+      content: message.content,
+      folder: "论文精读/LLM",
+      tags: "chat, capture",
+      citationRef: "",
+      sourceModel: message.modelId || provider?.modelId || "demo-mock",
+    });
+  }
+
+  async function saveCapturedNote(event: FormEvent) {
+    event.preventDefault();
+    if (!noteDraft) return;
+    const agent = agents.find((item) => item.slug === agentSlug);
+    await api("/api/notes", {
+      method: "POST",
+      body: JSON.stringify({
+        title: noteDraft.title,
+        content: noteDraft.content,
+        folder: noteDraft.folder,
+        tags: noteDraft.tags.split(",").map((item) => item.trim()).filter(Boolean),
+        citationRef: noteDraft.citationRef,
+        sourcePlatform: "athelenena",
+        sourceModel: noteDraft.sourceModel,
+        sourceAgentId: agent?.id ?? null,
+      }),
+    });
+    setNoteDraft(null);
+    setNotice("已记为笔记");
+  }
+
   async function archiveCurrent() {
     if (!current) return;
     await api(`/api/chat/sessions/${current.id}/archive`, {
@@ -254,14 +296,23 @@ export function ChatWorkbenchPage() {
             <article key={message.id} className={`max-w-3xl rounded-2xl px-4 py-3 text-sm ${message.role === "user" ? "ml-auto bg-accent text-white" : "bg-paper"}`}>
               <div className="mb-1 text-xs opacity-70">{message.role === "user" ? "你" : message.modelId || "助手"}</div>
               <div className="whitespace-pre-wrap">{message.content}</div>
-              {message.role !== "system" && sessionId && agentSlug ? (
-                <div className="mt-2 flex gap-2 text-xs">
-                  <button className={message.role === "user" ? "underline" : "text-accent"} onClick={() => void saveMemory(message.id, "shared")}>
-                    存为共享记忆
-                  </button>
-                  <button className={message.role === "user" ? "underline" : "text-accent"} onClick={() => void saveMemory(message.id, "private")}>
-                    存为私有记忆
-                  </button>
+              {message.role !== "system" && sessionId ? (
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  {agentSlug ? (
+                    <>
+                      <button className={message.role === "user" ? "underline" : "text-accent"} onClick={() => void saveMemory(message.id, "shared")}>
+                        存为共享记忆
+                      </button>
+                      <button className={message.role === "user" ? "underline" : "text-accent"} onClick={() => void saveMemory(message.id, "private")}>
+                        存为私有记忆
+                      </button>
+                    </>
+                  ) : null}
+                  {message.role === "assistant" ? (
+                    <button className="text-accent" onClick={() => openNoteCapture(message)}>
+                      记为笔记
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </article>
@@ -271,6 +322,25 @@ export function ChatWorkbenchPage() {
 
         {error ? <div className="px-4 text-sm text-red-600">{error}</div> : null}
         {notice ? <div className="px-4 text-sm text-accent">{notice}</div> : null}
+
+        {noteDraft ? (
+          <div className="fixed inset-0 z-30 grid place-items-center bg-black/30 p-4">
+            <form onSubmit={(event) => void saveCapturedNote(event)} className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-lg">
+              <h2 className="text-lg font-semibold">记为笔记</h2>
+              <input className="w-full rounded-lg border border-line px-3 py-2" value={noteDraft.title} onChange={(e) => setNoteDraft({ ...noteDraft, title: e.target.value })} />
+              <input className="w-full rounded-lg border border-line px-3 py-2" placeholder="文件夹" value={noteDraft.folder} onChange={(e) => setNoteDraft({ ...noteDraft, folder: e.target.value })} />
+              <input className="w-full rounded-lg border border-line px-3 py-2" placeholder="标签" value={noteDraft.tags} onChange={(e) => setNoteDraft({ ...noteDraft, tags: e.target.value })} />
+              <input className="w-full rounded-lg border border-line px-3 py-2" placeholder="引用：论文 / DOI / URL" value={noteDraft.citationRef} onChange={(e) => setNoteDraft({ ...noteDraft, citationRef: e.target.value })} />
+              <textarea className="min-h-32 w-full rounded-lg border border-line px-3 py-2 text-sm" value={noteDraft.content} onChange={(e) => setNoteDraft({ ...noteDraft, content: e.target.value })} />
+              <div className="flex justify-end gap-2">
+                <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setNoteDraft(null)}>
+                  取消
+                </button>
+                <button className="rounded-lg bg-accent px-3 py-2 text-sm text-white">保存到笔记库</button>
+              </div>
+            </form>
+          </div>
+        ) : null}
 
         <form onSubmit={send} className="border-t border-line p-4">
           <textarea className="min-h-24 w-full rounded-xl border border-line px-3 py-2" placeholder="输入消息" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={Boolean(current?.isArchived)} />

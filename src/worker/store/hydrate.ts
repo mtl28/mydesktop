@@ -1,5 +1,5 @@
 import { readCompressedText } from "../../shared/compression";
-import type { ChatMessageRecord, ChatSessionRecord, CommitRecord, KnowledgeRecord, MemoryRecord } from "../../shared/types";
+import type { ChatMessageRecord, ChatSessionRecord, CommitRecord, KnowledgeRecord, MemoryRecord, NoteRecord } from "../../shared/types";
 
 export async function hydrateMemory(memory: MemoryRecord): Promise<MemoryRecord> {
   const content = await readCompressedText(memory.content, memory.contentGz);
@@ -20,6 +20,11 @@ export async function hydrateChatSession(session: ChatSessionRecord): Promise<Ch
   if (!session.transcriptGz) return session;
   const transcriptPlain = await readCompressedText(session.transcriptPlain ?? "", session.transcriptGz);
   return { ...session, transcriptPlain };
+}
+
+export async function hydrateNote(note: NoteRecord): Promise<NoteRecord> {
+  const content = await readCompressedText(note.content, note.contentGzip);
+  return { ...note, content };
 }
 
 export async function hydrateCommit(commit: CommitRecord): Promise<CommitRecord> {

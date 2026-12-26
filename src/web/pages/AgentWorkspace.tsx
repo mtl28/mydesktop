@@ -386,7 +386,7 @@ function DiffBlock({ title, before, after }: { title: string; before: string; af
           return (
             <div key={index}>
               {left !== undefined ? <div className="bg-red-50 text-red-700">- {left}</div> : null}
-              {right !== undefined ? <div className="bg-emerald-50 text-emerald-700">+ {right}</div> : null}
+              {right !== undefined ? <div className="bg-violet-50 text-violet-700">+ {right}</div> : null}
             </div>
           );
         })}

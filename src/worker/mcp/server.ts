@@ -1,4 +1,5 @@
 import type { UserRecord } from "../../shared/types";
+import { NotesVault } from "../notes";
 import { AppError, AgentHub } from "../services";
 import { MCP_TOOLS } from "./tools";
 
@@ -14,9 +15,10 @@ interface JsonRpcRequest {
 export async function handleMcpRequest(options: {
   request: Request;
   hub: AgentHub;
+  notes: NotesVault;
   user: UserRecord;
 }): Promise<Response> {
-  const { request, hub, user } = options;
+  const { request, hub, notes, user } = options;
 
   if (request.method === "GET") {
     return new Response("Method Not Allowed", { status: 405, headers: corsHeaders() });
@@ -40,7 +42,7 @@ export async function handleMcpRequest(options: {
   if (Array.isArray(payload)) {
     const responses = [];
     for (const item of payload) {
-      const result = await dispatch(item as JsonRpcRequest, hub, user);
+      const result = await dispatch(item as JsonRpcRequest, hub, notes, user);
       if (result) responses.push(result);
     }
     if (!responses.length) return new Response(null, { status: 202, headers: corsHeaders() });
@@ -52,15 +54,15 @@ export async function handleMcpRequest(options: {
     return new Response(null, { status: 202, headers: corsHeaders() });
   }
   if (message.id === undefined) {
-    await dispatch(message, hub, user);
+    await dispatch(message, hub, notes, user);
     return new Response(null, { status: 202, headers: corsHeaders() });
   }
 
-  const result = await dispatch(message, hub, user);
+  const result = await dispatch(message, hub, notes, user);
   return json(result);
 }
 
-async function dispatch(message: JsonRpcRequest, hub: AgentHub, user: UserRecord) {
+async function dispatch(message: JsonRpcRequest, hub: AgentHub, notes: NotesVault, user: UserRecord) {
   const id = message.id ?? null;
   try {
     switch (message.method) {
@@ -71,9 +73,9 @@ async function dispatch(message: JsonRpcRequest, hub: AgentHub, user: UserRecord
           result: {
             protocolVersion: PROTOCOL_VERSION,
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "mydesktop", version: "0.1.0" },
+            serverInfo: { name: "athelenena", version: "0.1.0" },
             instructions:
-              "mydesktop 是跨平台 Agent 仓库。先 list_agents / pull_agent 获取精简包，需要原文时再 expand_detail。push_agent 类似 git push。",
+              "athelenena 是跨平台 Agent 仓库。先 list_agents / pull_agent 获取精简包，需要原文时再 expand_detail。push_agent 类似 git push。有价值的回答可用 save_note 写入笔记库，再用 search_notes / get_note 取回。",
           },
         };
       case "notifications/initialized":
@@ -84,7 +86,7 @@ async function dispatch(message: JsonRpcRequest, hub: AgentHub, user: UserRecord
       case "tools/list":
         return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } };
       case "tools/call":
-        return { jsonrpc: "2.0", id, result: await callTool(hub, user, message.params ?? {}) };
+        return { jsonrpc: "2.0", id, result: await callTool(hub, notes, user, message.params ?? {}) };
       default:
         return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${message.method}` } };
     }
@@ -101,7 +103,7 @@ async function dispatch(message: JsonRpcRequest, hub: AgentHub, user: UserRecord
   }
 }
 
-async function callTool(hub: AgentHub, user: UserRecord, params: Record<string, unknown>) {
+async function callTool(hub: AgentHub, notes: NotesVault, user: UserRecord, params: Record<string, unknown>) {
   const name = String(params.name ?? "");
   const args = (params.arguments ?? {}) as Record<string, unknown>;
 
@@ -158,6 +160,41 @@ async function callTool(hub: AgentHub, user: UserRecord, params: Record<string, 
     case "summarize_agent":
       data = await hub.summarizeAgent(user, { agentSlug: str(args.agent_slug), category: str(args.category) });
       break;
+    case "save_note":
+      data = await notes.saveNote(user, {
+        title: String(args.title ?? ""),
+        content: String(args.content ?? ""),
+        folder: str(args.folder),
+        tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+        citationRef: str(args.citation_ref),
+        visibility: args.visibility === "shared" ? "shared" : "private",
+        sourcePlatform: str(args.source_platform),
+        sourceModel: str(args.source_model),
+        sourceAgentId: str(args.source_agent_id) ?? null,
+        isStarred: Boolean(args.starred),
+      });
+      break;
+    case "search_notes":
+      data = await notes.listNotes(user, {
+        query: str(args.query),
+        folder: str(args.folder),
+        tag: str(args.tag),
+        starred: Boolean(args.starred),
+        includeArchived: Boolean(args.include_archived),
+      });
+      break;
+    case "get_note": {
+      const key = str(args.id) || str(args.slug) || str(args.title);
+      if (!key) throw new AppError("请提供 id、slug 或 title");
+      try {
+        data = await notes.getNote(user, key);
+      } catch {
+        const found = await notes.resolveWikilink(user, key);
+        if (!found) throw new AppError("笔记不存在", 404);
+        data = await notes.getNote(user, found.id);
+      }
+      break;
+    }
     default:
       throw new AppError(`未知工具: ${name}`);
   }
