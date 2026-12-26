@@ -27,8 +27,8 @@ export function StarMark({ size = 40, reading = true }: { size?: number; reading
       <svg viewBox="0 0 64 64" width={size} height={size}>
         <path
           d="M32 4.5 38.6 22.2 57.5 23.4 43.2 35.4 47.8 53.8 32 43.6 16.2 53.8 20.8 35.4 6.5 23.4 25.4 22.2Z"
-          fill="#b794f6"
-          stroke="#ddd6fe"
+          fill="#a78bfa"
+          stroke="#7c3aed"
           strokeWidth="1.4"
           strokeLinejoin="round"
         />

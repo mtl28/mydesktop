@@ -163,7 +163,7 @@ select:focus {
 }
 
 .star-mark.is-reading svg:first-child {
-  animation: star-read 3.6s ease-in-out infinite;
+  animation: star-bounce 2.8s ease-in-out infinite;
 }
 
 .star-book {
@@ -173,12 +173,12 @@ select:focus {
   transform: translateX(-50%);
 }
 
-@keyframes star-read {
+@keyframes star-bounce {
   0%,
   100% {
-    transform: translateY(0) rotate(-4deg);
+    transform: translateY(0);
   }
   50% {
-    transform: translateY(1px) rotate(3deg);
+    transform: translateY(-3px);
   }
 }
