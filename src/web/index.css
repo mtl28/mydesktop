@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "JetBrains Mono", "Sarasa Mono SC", "Noto Sans Mono CJK SC", "Source Han Sans SC", "Noto Sans SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Ink Free", "Segoe Print", "Comic Sans MS", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --color-ink: #f4efff;
   --color-muted: #b7adc9;
   --color-line: #3d3358;
@@ -22,12 +22,20 @@ body {
   margin: 0;
   background-color: #0b0912;
   background-image:
-    linear-gradient(rgba(196, 181, 253, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(196, 181, 253, 0.045) 1px, transparent 1px),
-    radial-gradient(900px 420px at 12% -8%, rgba(139, 92, 246, 0.22), transparent 58%);
-  background-size: 28px 28px, 28px 28px, auto;
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(1px 1px at 28% 72%, rgba(221, 214, 254, 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 63% 24%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 81% 61%, rgba(196, 181, 253, 0.9), transparent 60%),
+    radial-gradient(1.5px 1.5px at 46% 86%, rgba(255, 255, 255, 0.65), transparent 60%),
+    radial-gradient(1px 1px at 91% 14%, rgba(255, 255, 255, 0.75), transparent 60%),
+    radial-gradient(520px 280px at 78% 8%, rgba(124, 58, 237, 0.28), transparent 62%),
+    radial-gradient(640px 320px at 18% 88%, rgba(76, 29, 149, 0.26), transparent 64%),
+    linear-gradient(rgba(196, 181, 253, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 181, 253, 0.04) 1px, transparent 1px);
+  background-size: auto, auto, auto, auto, auto, auto, auto, auto, 28px 28px, 28px 28px;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-weight: 700;
 }
 
 button,
@@ -145,4 +153,32 @@ select:focus {
 
 .katex {
   color: var(--color-ink);
+}
+
+.star-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.star-mark.is-reading svg:first-child {
+  animation: star-read 3.6s ease-in-out infinite;
+}
+
+.star-book {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+}
+
+@keyframes star-read {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(1px) rotate(3deg);
+  }
 }

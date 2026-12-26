@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { signOut } from "../api";
+import { StarMark } from "./StarMark";
 
 export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedOut: () => void }) {
   return (
@@ -7,7 +8,7 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
       <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-md border border-accent bg-accent-soft text-sm font-semibold text-accent">AH</div>
+            <StarMark size={42} />
             <div>
               <div className="text-base font-semibold">athelenena</div>
               <div className="text-xs text-muted">~/agents · 跨平台同步中枢</div>
