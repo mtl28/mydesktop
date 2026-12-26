@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertSafeOutboundUrl } from "../src/worker/safe-url";
+import { assertSafeOutboundUrl, safeFetch } from "../src/worker/safe-url";
 
 describe("outbound model URL checks", () => {
   it("rejects private, local, and non-https addresses", async () => {
@@ -14,5 +14,19 @@ describe("outbound model URL checks", () => {
   it("allows a public https model host", async () => {
     const url = await assertSafeOutboundUrl("https://api.openai.com/v1");
     expect(url.hostname).toBe("api.openai.com");
+  });
+
+  it("connects public model hosts through the checked address", async () => {
+    const openai = await safeFetch("https://api.openai.com/v1/models");
+    expect(openai.status).toBeGreaterThanOrEqual(400);
+    expect(openai.status).toBeLessThan(500);
+
+    const anthropic = await safeFetch("https://api.anthropic.com/v1/models");
+    expect(anthropic.status).toBeGreaterThanOrEqual(400);
+    expect(anthropic.status).toBeLessThan(500);
+
+    const gemini = await safeFetch("https://generativelanguage.googleapis.com/v1beta/models");
+    expect(gemini.status).toBeGreaterThanOrEqual(400);
+    expect(gemini.status).toBeLessThan(500);
   });
 });

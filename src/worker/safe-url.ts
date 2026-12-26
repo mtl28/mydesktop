@@ -1,3 +1,8 @@
+import type { IncomingMessage } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { Readable } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+
 const BLOCKED_HOSTS = new Set(["localhost", "metadata.google.internal", "metadata", "kubernetes", "kubernetes.default"]);
 
 export async function assertSafeOutboundUrl(raw: string): Promise<URL> {
@@ -7,17 +12,22 @@ export async function assertSafeOutboundUrl(raw: string): Promise<URL> {
 
 export async function safeFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const first = await resolveSafeTarget(input);
-  const response = await pinnedFetch(first.url.toString(), init, first.address);
+  const response = await connectToCheckedAddress(first, init);
   if (response.status >= 300 && response.status < 400) {
     const location = response.headers.get("location");
     if (!location) throw new Error("模型地址跳转无效");
     const next = await resolveSafeTarget(new URL(location, first.url).toString());
-    return pinnedFetch(next.url.toString(), init, next.address);
+    return connectToCheckedAddress(next, init);
   }
   return response;
 }
 
-async function resolveSafeTarget(raw: string): Promise<{ url: URL; address: string }> {
+interface SafeTarget {
+  url: URL;
+  address: string;
+}
+
+async function resolveSafeTarget(raw: string): Promise<SafeTarget> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -44,52 +54,100 @@ async function resolveSafeTarget(raw: string): Promise<{ url: URL; address: stri
   if (!addresses.length || addresses.some(isBlockedIp)) {
     throw new Error("模型地址不被允许");
   }
-  return { url, address: addresses[0] };
+  const address = addresses.find((item) => isIpv4(item)) ?? addresses[0];
+  if (!address || isBlockedIp(address)) {
+    throw new Error("模型地址不被允许");
+  }
+  return { url, address };
 }
 
-async function pinnedFetch(input: string, init: RequestInit, address: string): Promise<Response> {
-  const undici = await loadUndici();
-  if (!undici) {
-    const current = await resolveSafeTarget(input);
-    if (current.address !== address || isBlockedIp(current.address)) {
-      throw new Error("模型地址不被允许");
-    }
-    return fetch(input, { ...init, redirect: "manual" });
-  }
+function connectToCheckedAddress(target: SafeTarget, init: RequestInit): Promise<Response> {
+  const headers = headerRecord(init.headers);
+  headers.host = target.url.host;
+  const body = requestBody(init.body);
 
-  const family = address.includes(":") ? 6 : 4;
-  const agent = new undici.Agent({
-    connect: {
-      lookup(_hostname, options, callback) {
-        if (options && typeof options === "object" && "all" in options && options.all) {
-          callback(null, [{ address, family }]);
-          return;
-        }
-        callback(null, address, family);
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      {
+        protocol: "https:",
+        host: target.address,
+        port: target.url.port ? Number(target.url.port) : 443,
+        path: `${target.url.pathname}${target.url.search}`,
+        method: init.method || "GET",
+        headers,
+        servername: target.url.hostname.replace(/^\[|\]$/g, ""),
+        rejectUnauthorized: true,
       },
-    },
+      (res) => {
+        resolve(toWebResponse(res));
+      },
+    );
+    req.on("error", reject);
+    if (init.signal) {
+      if (init.signal.aborted) {
+        req.destroy();
+        reject(init.signal.reason ?? new Error("请求已取消"));
+        return;
+      }
+      init.signal.addEventListener(
+        "abort",
+        () => {
+          req.destroy();
+          reject(init.signal?.reason ?? new Error("请求已取消"));
+        },
+        { once: true },
+      );
+    }
+    if (body) req.write(body);
+    req.end();
   });
-  try {
-    const response = await undici.fetch(input, {
-      method: init.method,
-      headers: init.headers as Record<string, string> | undefined,
-      body: typeof init.body === "string" ? init.body : undefined,
-      redirect: "manual",
-      dispatcher: agent,
-    });
-    return response as unknown as Response;
-  } finally {
-    await agent.close();
-  }
 }
 
-async function loadUndici(): Promise<typeof import("undici") | null> {
-  if (typeof process === "undefined" || !process.versions?.node) return null;
-  try {
-    return await import("undici");
-  } catch {
-    return null;
+function toWebResponse(res: IncomingMessage): Response {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(res.headers)) {
+    if (value === undefined) continue;
+    if (key === "content-encoding" || key === "content-length") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) headers.append(key, item);
+    } else {
+      headers.set(key, value);
+    }
   }
+
+  const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase();
+  const decoded =
+    encoding === "gzip" || encoding === "x-gzip"
+      ? res.pipe(createGunzip())
+      : encoding === "deflate"
+        ? res.pipe(createInflate())
+        : encoding === "br"
+          ? res.pipe(createBrotliDecompress())
+          : res;
+
+  return new Response(Readable.toWeb(decoded) as ReadableStream, {
+    status: res.statusCode ?? 502,
+    statusText: res.statusMessage,
+    headers,
+  });
+}
+
+function headerRecord(headers: HeadersInit | undefined): Record<string, string> {
+  const record: Record<string, string> = {};
+  if (!headers) return record;
+  const source = headers instanceof Headers ? headers.entries() : Array.isArray(headers) ? headers : Object.entries(headers);
+  for (const [key, value] of source) {
+    if (key.toLowerCase() === "host") continue;
+    record[key] = String(value);
+  }
+  return record;
+}
+
+function requestBody(body: BodyInit | null | undefined): string | Uint8Array | undefined {
+  if (body == null) return undefined;
+  if (typeof body === "string") return body;
+  if (body instanceof Uint8Array) return body;
+  throw new Error("模型请求内容无效");
 }
 
 function isBlockedIp(value: string): boolean {
