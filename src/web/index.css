@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "华文中宋", "STZhongsong", "Songti SC", "SimSun", "Noto Serif SC", "Noto Serif", serif;
+  --color-ink: #f4efff;
+  --color-muted: #b7adc9;
+  --color-line: #3d3358;
+  --color-paper: #100d18;
+  --color-card: #181424;
+  --color-accent: #c4b5fd;
+  --color-accent-soft: #2c2144;
+  --color-accent-strong: #a78bfa;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #0b0912;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.85), transparent 60%),
+    radial-gradient(1px 1px at 28% 72%, rgba(221, 214, 254, 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 63% 24%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1px 1px at 81% 61%, rgba(196, 181, 253, 0.9), transparent 60%),
+    radial-gradient(1.5px 1.5px at 46% 86%, rgba(255, 255, 255, 0.65), transparent 60%),
+    radial-gradient(1px 1px at 91% 14%, rgba(255, 255, 255, 0.75), transparent 60%),
+    radial-gradient(520px 280px at 78% 8%, rgba(124, 58, 237, 0.28), transparent 62%),
+    radial-gradient(640px 320px at 18% 88%, rgba(76, 29, 149, 0.26), transparent 64%),
+    linear-gradient(rgba(196, 181, 253, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(196, 181, 253, 0.04) 1px, transparent 1px);
+  background-size: auto, auto, auto, auto, auto, auto, auto, auto, 28px 28px, 28px 28px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+button,
+nav,
+a,
+label,
+input,
+textarea,
+select,
+.font-medium,
+.font-semibold {
+  font-weight: 700;
+}
+
+input,
+textarea,
+select {
+  background: #120f1c;
+  color: var(--color-ink);
+  border-color: var(--color-line);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8d829f;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
+.bg-white {
+  background-color: var(--color-card);
+}
+
+.bg-white\/85 {
+  background-color: color-mix(in srgb, var(--color-card) 88%, transparent);
+}
+
+.bg-accent {
+  background-color: #7c3aed;
+  color: #faf5ff;
+}
+
+.bg-accent:hover {
+  background: #6d28d9;
+}
+
+.text-accent {
+  color: var(--color-accent);
+}
+
+.text-red-600,
+.text-red-700 {
+  color: #fda4af;
+}
+
+.bg-red-50 {
+  background-color: #3a1828;
+}
+
+.bg-violet-50 {
+  background-color: #2a2144;
+}
+
+.text-violet-700 {
+  color: #ddd6fe;
+}
+
+.shadow-sm,
+.shadow-lg {
+  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.08), 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.prose-note h1,
+.prose-note h2,
+.prose-note h3 {
+  font-weight: 700;
+  margin: 0.8em 0 0.4em;
+}
+
+.prose-note p,
+.prose-note ul,
+.prose-note ol {
+  margin: 0.5em 0;
+}
+
+.prose-note .wikilink {
+  color: var(--color-accent);
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.prose-note .note-code {
+  overflow: auto;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  background: #09070f;
+  color: #ede9fe;
+  padding: 0.75rem 1rem;
+}
+
+.prose-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prose-note .katex-display {
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 0.4rem 0;
+}
+
+.katex {
+  color: var(--color-ink);
+}
+
+.star-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.star-mark {
+  transition: transform 120ms ease-out;
+}
+
+.star-idle {
+  animation: star-sway 3.2s ease-in-out infinite;
+}
+
+@keyframes star-sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+}

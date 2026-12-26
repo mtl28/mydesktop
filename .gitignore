@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-server
+.wrangler
+.cloudflare
+.dev.vars
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage
+.vite
+worker-configuration.d.ts

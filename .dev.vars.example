@@ -1,0 +1,6 @@
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+OPENAI_API_KEY=
+EMBEDDING_MODEL=text-embedding-3-small
+PUBLIC_ORIGIN=http://localhost:5173
