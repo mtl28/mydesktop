@@ -6,6 +6,7 @@ export function normalizeTargetModel(value: string | undefined | null): TargetMo
   if (v.includes("claude")) return "claude";
   if (v.includes("gpt") || v.includes("openai") || v.includes("chatgpt")) return "gpt";
   if (v.includes("gemini") || v.includes("google")) return "gemini";
+  if (v.includes("cursor")) return "generic";
   return "generic";
 }
 

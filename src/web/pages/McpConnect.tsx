@@ -75,7 +75,8 @@ export function McpConnectPage({ publicOrigin }: { publicOrigin: string }) {
             复制地址
           </button>
         </div>
-        <p className="mt-2 text-xs text-muted">传输协议：Streamable HTTP。请求头使用 `Authorization: Bearer &lt;token&gt;`。</p>
+        <p className="mt-2 text-xs text-muted">传输协议：Streamable HTTP。应用层请求头使用 `Authorization: Bearer &lt;token&gt;`。在对话里调用 `push_agent` 推送完整 bot，`pull_agent` 会原样返回规范快照。</p>
+        <p className="mt-2 text-xs text-muted">当前在线演示是私有站点。托管门禁会先要求登录，外部 MCP 客户端只带应用 Token 时到不了 `/mcp`。网站其余页面继续保持登录后才能打开。演示数据保存在内存中，服务重启后不会保留。</p>
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-5">

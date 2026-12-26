@@ -12,6 +12,39 @@ export interface Skill {
   instructions: string;
 }
 
+export interface CanonicalMemory {
+  title: string;
+  content: string;
+  tags: string[];
+  category: string;
+}
+
+export interface CanonicalKnowledge {
+  title: string;
+  content: string;
+  tags: string[];
+  category: string;
+  sourceType: string;
+}
+
+export interface CanonicalSnapshot {
+  version: 1;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  visibility: Visibility;
+  persona: string;
+  skills: Skill[];
+  sourcePlatform: string;
+  sourceModel: string;
+  sourceAgentId: string;
+  sharedMemories: CanonicalMemory[];
+  knowledge: CanonicalKnowledge[];
+  limits: string[];
+}
+
 export interface AgentRecord {
   id: string;
   userId: string;
@@ -24,6 +57,7 @@ export interface AgentRecord {
   isArchived: boolean;
   persona: string;
   skills: Skill[];
+  canonical: CanonicalSnapshot;
   currentCommitId: string | null;
   handoffSummary: string;
   createdAt: string;
@@ -169,6 +203,11 @@ export interface PullBundle {
   commitId: string | null;
   memoryIndex: CompactIndexEntry[];
   knowledgeIndex: CompactIndexEntry[];
+  canonical: CanonicalSnapshot;
+  adaptation: {
+    targetModel: TargetModel;
+    formattedInstructions: string;
+  };
   note: string;
 }
 

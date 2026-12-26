@@ -14,7 +14,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "push_agent",
-    description: "创建或更新 Agent（类似 git push）。会写入 persona、skills，并生成一条版本提交。",
+    description: "从源平台推送 Agent（类似 git push）。会保存与目标平台无关的规范快照：名称、描述、人设、skills、共享记忆、知识与来源元数据。不要传入密钥或凭据。",
     inputSchema: {
       type: "object",
       properties: {
@@ -36,6 +36,35 @@ export const MCP_TOOLS = [
             },
           },
         },
+        source_platform: { type: "string", description: "来源平台，如 grok、claude、chatgpt、cursor" },
+        source_model: { type: "string" },
+        source_agent_id: { type: "string" },
+        shared_memories: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              content: { type: "string" },
+              tags: { type: "array", items: { type: "string" } },
+              category: { type: "string" },
+            },
+          },
+        },
+        knowledge: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              content: { type: "string" },
+              tags: { type: "array", items: { type: "string" } },
+              category: { type: "string" },
+              source_type: { type: "string" },
+            },
+          },
+        },
+        limits: { type: "array", items: { type: "string" }, description: "源平台无法导出的内容说明" },
         message: { type: "string", description: "提交说明" },
       },
       required: ["name"],
@@ -43,12 +72,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "pull_agent",
-    description: "拉取 Agent 的精简上下文包（persona + 交接摘要 + 记忆/知识索引）。可用 target_model 适配 Claude / GPT / Gemini。",
+    description: "拉取 Agent。返回推送时保存的规范快照 canonical（不随目标平台改写），以及 target_model 对应的适配视图。",
     inputSchema: {
       type: "object",
       properties: {
         slug: { type: "string" },
-        target_model: { type: "string", enum: ["claude", "gpt", "gemini", "generic"] },
+        target_model: { type: "string", enum: ["claude", "gpt", "gemini", "cursor", "generic"] },
       },
       required: ["slug"],
     },

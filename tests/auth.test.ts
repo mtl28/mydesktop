@@ -10,6 +10,17 @@ afterEach(() => {
 });
 
 describe("authentication", () => {
+  it("sends a browser visit to the MCP page instead of the protocol endpoint", async () => {
+    const { app } = await createTestApp();
+    const response = await app.request("/mcp", {
+      method: "GET",
+      headers: { Accept: "text/html" },
+      redirect: "manual",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/connect");
+  });
+
   it("rejects MCP requests that have no API token", async () => {
     const { app } = await createTestApp();
     const response = await app.request("/mcp", {

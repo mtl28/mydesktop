@@ -4,7 +4,7 @@
 
 产品展示名为 **athelenena**。GitHub 仓库仍为 [`mtl28/mydesktop`](https://github.com/mtl28/mydesktop)。
 
-未配置 Supabase 时，应用进入**演示模式**（内存存储）。本地开发会使用模拟登录用户；在线演示需要先登录，每位登录用户的数据互相隔离。`/mcp` 始终要求 `Authorization: Bearer <API Token>`。正式使用请接上 Supabase 免费档。
+未配置 Supabase 时，应用进入**演示模式**（内存存储）。本地开发会使用模拟登录用户；在线演示需要先登录，每位登录用户的数据互相隔离。`/mcp` 始终要求 `Authorization: Bearer <API Token>`。在线私有演示还会先经过托管登录门禁，外部客户端只带应用 Token 时会被拒绝。正式使用请接上 Supabase 免费档。
 
 ## 功能一览
 
@@ -193,8 +193,8 @@ Cursor Settings → MCP，加入与上面相同的 `mcpServers` 配置，保存�
 | 工具 | 作用 |
 | --- | --- |
 | `list_agents` | 列出 Agent，可按分类 / 标签过滤 |
-| `push_agent` | 创建或更新 Agent，并写入版本提交 |
-| `pull_agent` | 拉取精简上下文包，可指定 `target_model` |
+| `push_agent` | 从源平台推送 Agent，保存与目标平台无关的规范快照 |
+| `pull_agent` | 原样返回规范快照，并附带 `target_model` 适配视图 |
 | `commit_memory` | 写入共享或私有记忆 |
 | `search_knowledge` | 检索知识库与记忆 |
 | `expand_detail` | 按 ID 展开完整原文 |

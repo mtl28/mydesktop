@@ -27,7 +27,7 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
             <NavLink to="/notes" className={navClass}>
               笔记库
             </NavLink>
-            <NavLink to="/mcp" className={navClass}>
+            <NavLink to="/connect" className={navClass}>
               MCP 连接
             </NavLink>
             {demoMode ? <span className="rounded-full bg-accent-soft px-2 py-1 text-xs text-accent">演示模式</span> : null}

@@ -461,6 +461,30 @@ function mapCategory(row: Record<string, unknown>): CategoryRecord {
   };
 }
 
+function readCanonical(row: Record<string, unknown>): AgentRecord["canonical"] {
+  const value = row.canonical_snapshot;
+  if (value && typeof value === "object" && (value as { version?: number }).version === 1) {
+    return value as AgentRecord["canonical"];
+  }
+  return {
+    version: 1,
+    slug: String(row.slug ?? ""),
+    name: String(row.name ?? ""),
+    description: String(row.description ?? ""),
+    category: String(row.category ?? ""),
+    tags: (row.tags as string[]) ?? [],
+    visibility: row.visibility === "shared" ? "shared" : "private",
+    persona: String(row.persona ?? ""),
+    skills: (row.skills as Skill[]) ?? [],
+    sourcePlatform: "",
+    sourceModel: "",
+    sourceAgentId: "",
+    sharedMemories: [],
+    knowledge: [],
+    limits: ["This agent was stored before canonical snapshots; the snapshot was reconstructed from saved agent fields."],
+  };
+}
+
 function mapAgent(row: Record<string, unknown>): AgentRecord {
   return {
     id: String(row.id),
@@ -474,6 +498,7 @@ function mapAgent(row: Record<string, unknown>): AgentRecord {
     isArchived: Boolean(row.is_archived),
     persona: String(row.persona ?? ""),
     skills: (row.skills as Skill[]) ?? [],
+    canonical: readCanonical(row),
     currentCommitId: (row.current_commit_id as string | null) ?? null,
     handoffSummary: String(row.handoff_summary ?? ""),
     createdAt: String(row.created_at),
@@ -494,6 +519,7 @@ function unmapAgent(agent: AgentRecord) {
     is_archived: agent.isArchived,
     persona: agent.persona,
     skills: agent.skills,
+    canonical_snapshot: agent.canonical ?? null,
     current_commit_id: agent.currentCommitId,
     handoff_summary: agent.handoffSummary,
     created_at: agent.createdAt,

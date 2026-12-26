@@ -57,6 +57,10 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   );
 
   app.all("/mcp", async (c) => {
+    const accept = c.req.header("accept") ?? "";
+    if (c.req.method === "GET" && accept.includes("text/html")) {
+      return c.redirect("/connect", 302);
+    }
     try {
       const user = await resolveMcpUser(c.req.raw, hub, env, store);
       return handleMcpRequest({ request: c.req.raw, hub, notes, user });

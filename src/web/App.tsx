@@ -102,7 +102,8 @@ export function App() {
         <Route path="models" element={<ModelsPage />} />
         <Route path="notes" element={<NotesVaultPage />} />
         <Route path="agents/:slug" element={<AgentWorkspacePage />} />
-        <Route path="mcp" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
+        <Route path="mcp" element={<Navigate to="/connect" replace />} />
+        <Route path="connect" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
       </Route>
     </Routes>
   );

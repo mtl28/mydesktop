@@ -1,3 +1,4 @@
+import { rejectSecretPayload } from "../../shared/canonical.js";
 import type { UserRecord } from "../../shared/types.js";
 import { NotesVault } from "../notes.js";
 import { AppError, AgentHub } from "../services.js";
@@ -82,7 +83,7 @@ async function dispatch(message: JsonRpcRequest, hub: AgentHub, notes: NotesVaul
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: "athelenena", version: "0.1.0" },
             instructions:
-              "athelenena 是跨平台 Agent 仓库。先 list_agents / pull_agent 获取精简包，需要原文时再 expand_detail。push_agent 类似 git push。有价值的回答可用 save_note 写入笔记库，再用 search_notes / get_note 取回。",
+              "athelenena 是跨平台 Agent 仓库。用 push_agent 从当前对话推送完整 bot：名称、描述、人设、skills、共享记忆、知识和来源平台。pull_agent 会原样返回 canonical 快照，并另附目标平台适配文本。需要原文时再 expand_detail。不要把密钥写入快照。",
           },
         };
       case "notifications/initialized":
@@ -125,6 +126,11 @@ async function callTool(hub: AgentHub, notes: NotesVault, user: UserRecord, para
       });
       break;
     case "push_agent":
+      try {
+        rejectSecretPayload(args);
+      } catch (error) {
+        throw new AppError(error instanceof Error ? error.message : "快照不能包含密钥");
+      }
       data = await hub.pushAgent(user, {
         slug: str(args.slug),
         name: String(args.name ?? ""),
@@ -134,6 +140,12 @@ async function callTool(hub: AgentHub, notes: NotesVault, user: UserRecord, para
         visibility: args.visibility === "shared" ? "shared" : args.visibility === "private" ? "private" : undefined,
         persona: str(args.persona),
         skills: Array.isArray(args.skills) ? (args.skills as never) : undefined,
+        sourcePlatform: str(args.source_platform),
+        sourceModel: str(args.source_model),
+        sourceAgentId: str(args.source_agent_id),
+        sharedMemories: args.shared_memories,
+        knowledge: args.knowledge,
+        limits: args.limits,
         message: str(args.message),
       });
       break;

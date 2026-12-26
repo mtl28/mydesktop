@@ -1,3 +1,14 @@
+import {
+  assertSnapshotSize,
+  cloneCanonical,
+  emptyCanonical,
+  normalizeKnowledge,
+  normalizeLimits,
+  normalizeMemories,
+  normalizeSkills,
+  rejectSecretPayload,
+  visibilityOf,
+} from "../shared/canonical.js";
 import { maybeCompressText } from "../shared/compression.js";
 import { extractTextFromFile } from "../shared/extract.js";
 import { adaptInstructions, normalizeTargetModel } from "../shared/model-adapter.js";
@@ -5,6 +16,7 @@ import { buildCategoryDigest, buildHandoffSummary } from "../shared/summarize.js
 import { chunkText, createId, nowIso, previewText, randomToken, sha256Hex, slugify, uniqueTags } from "../shared/text.js";
 import type {
   AgentRecord,
+  CanonicalSnapshot,
   CompactIndexEntry,
   EnvBindings,
   ItemKind,
@@ -39,6 +51,13 @@ export interface PushAgentInput {
   persona?: string;
   skills?: Skill[];
   message?: string;
+  sourcePlatform?: string;
+  sourceModel?: string;
+  sourceAgentId?: string;
+  sharedMemories?: unknown;
+  knowledge?: unknown;
+  limits?: unknown;
+  canonical?: CanonicalSnapshot;
 }
 
 export class AgentHub {
@@ -54,38 +73,46 @@ export class AgentHub {
   async getAgent(user: UserRecord, slug: string) {
     const agent = await this.store.getAgentBySlug(user.id, slug);
     if (!agent) throw new AppError("Agent 不存在", 404);
-    return agent;
+    return withCanonical(agent);
   }
 
   async pushAgent(user: UserRecord, input: PushAgentInput): Promise<AgentRecord> {
     if (!input.name?.trim()) throw new AppError("name 不能为空");
+    try {
+      rejectSecretPayload(input as unknown as Record<string, unknown>);
+    } catch (error) {
+      throw new AppError(error instanceof Error ? error.message : "快照不能包含密钥");
+    }
     const slug = slugify(input.slug || input.name);
-    const existing = await this.store.getAgentBySlug(user.id, slug);
+    const existingRaw = await this.store.getAgentBySlug(user.id, slug);
+    const existing = existingRaw ? withCanonical(existingRaw) : null;
     const timestamp = nowIso();
+    const canonical = buildCanonicalSnapshot(input, existing, slug);
+    try {
+      assertSnapshotSize(canonical);
+    } catch (error) {
+      throw new AppError(error instanceof Error ? error.message : "规范快照过大");
+    }
     const agent: AgentRecord = {
       id: existing?.id ?? createId(),
       userId: user.id,
       slug,
-      name: input.name.trim(),
-      description: input.description ?? existing?.description ?? "",
-      category: input.category ?? existing?.category ?? "",
-      tags: uniqueTags(input.tags ?? existing?.tags),
-      visibility: input.visibility ?? existing?.visibility ?? "private",
+      name: canonical.name,
+      description: canonical.description,
+      category: canonical.category,
+      tags: canonical.tags,
+      visibility: canonical.visibility,
       isArchived: existing?.isArchived ?? false,
-      persona: input.persona ?? existing?.persona ?? "",
-      skills: input.skills ?? existing?.skills ?? [],
+      persona: canonical.persona,
+      skills: canonical.skills,
+      canonical,
       currentCommitId: existing?.currentCommitId ?? null,
       handoffSummary: existing?.handoffSummary ?? "",
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
     };
 
-    const snapshot = JSON.stringify({
-      persona: agent.persona,
-      skills: agent.skills,
-      name: agent.name,
-      description: agent.description,
-    });
+    const snapshot = JSON.stringify(canonical);
     const packed = await maybeCompressText(snapshot);
     const commitId = createId();
     await this.store.saveCommit({
@@ -104,6 +131,7 @@ export class AgentHub {
     });
     agent.currentCommitId = commitId;
     await this.store.saveAgent(agent);
+    await this.syncCanonicalItems(user, agent, canonical, input);
     return agent;
   }
 
@@ -115,28 +143,36 @@ export class AgentHub {
     const knowledge = await this.store.listKnowledge(user.id, agent.id, false);
     const summary = agent.handoffSummary || buildHandoffSummary({ agent, memories, knowledge });
 
-    return {
-      slug: agent.slug,
-      name: agent.name,
-      description: agent.description,
-      category: agent.category,
-      tags: agent.tags,
-      visibility: agent.visibility,
+    const canonical = cloneCanonical(agent.canonical);
+    const formattedInstructions = adaptInstructions({
       targetModel: model,
-      persona: agent.persona,
-      skills: agent.skills,
-      formattedInstructions: adaptInstructions({
-        targetModel: model,
-        name: agent.name,
-        persona: agent.persona,
-        skills: agent.skills,
-        handoffSummary: summary,
-      }),
+      name: canonical.name,
+      persona: canonical.persona,
+      skills: canonical.skills,
+      handoffSummary: summary,
+    });
+
+    return {
+      slug: canonical.slug,
+      name: canonical.name,
+      description: canonical.description,
+      category: canonical.category,
+      tags: canonical.tags,
+      visibility: canonical.visibility,
+      targetModel: model,
+      persona: canonical.persona,
+      skills: canonical.skills,
+      formattedInstructions,
       handoffSummary: summary,
       commitId: agent.currentCommitId,
       memoryIndex: memories.map(toMemoryIndex),
       knowledgeIndex: knowledge.map(toKnowledgeIndex),
-      note: "这是精简包。需要原文时请调用 expand_detail，并传入对应 id。私有记忆仅对仓库所有者可见。",
+      canonical,
+      adaptation: {
+        targetModel: model,
+        formattedInstructions,
+      },
+      note: "canonical 是推送时保存的原始快照，不会随目标平台改写。formattedInstructions 只是该平台的适配视图。需要原文时请调用 expand_detail。私有记忆不会进入快照、分享或导出。",
     };
   }
 
@@ -265,9 +301,18 @@ export class AgentHub {
       return { kind, id, message: commit.message, persona: commit.persona, skills: commit.skills, snapshot: commit.snapshotPlain, originalBytes: commit.originalBytes, compressedBytes: commit.compressedBytes };
     }
     if (kind === "agent") {
-      const agent = (await this.store.getAgentById(user.id, id)) ?? (await this.store.getAgentBySlug(user.id, id));
-      if (!agent) throw new AppError("Agent 不存在", 404);
-      return { kind, id: agent.id, slug: agent.slug, persona: agent.persona, skills: agent.skills, handoffSummary: agent.handoffSummary };
+      const found = (await this.store.getAgentById(user.id, id)) ?? (await this.store.getAgentBySlug(user.id, id));
+      if (!found) throw new AppError("Agent 不存在", 404);
+      const agent = withCanonical(found);
+      return {
+        kind,
+        id: agent.id,
+        slug: agent.slug,
+        persona: agent.canonical.persona,
+        skills: agent.canonical.skills,
+        handoffSummary: agent.handoffSummary,
+        canonical: cloneCanonical(agent.canonical),
+      };
     }
     throw new AppError("kind 必须是 memory | knowledge | commit | agent");
   }
@@ -331,15 +376,23 @@ export class AgentHub {
     const agent = await this.getAgent(user, slug);
     const commit = await this.store.getCommit(user.id, commitId);
     if (!commit || commit.agentId !== agent.id) throw new AppError("提交不存在", 404);
+    const restored = canonicalFromCommit(commit.snapshotPlain, agent, commit.persona, commit.skills);
     return this.pushAgent(user, {
-      slug: agent.slug,
-      name: agent.name,
-      description: agent.description,
-      category: agent.category,
-      tags: agent.tags,
-      visibility: agent.visibility,
-      persona: commit.persona,
-      skills: commit.skills,
+      slug: restored.slug || agent.slug,
+      name: restored.name || agent.name,
+      description: restored.description,
+      category: restored.category,
+      tags: restored.tags,
+      visibility: restored.visibility,
+      persona: restored.persona,
+      skills: restored.skills,
+      sourcePlatform: restored.sourcePlatform,
+      sourceModel: restored.sourceModel,
+      sourceAgentId: restored.sourceAgentId,
+      sharedMemories: restored.sharedMemories,
+      knowledge: restored.knowledge,
+      limits: restored.limits,
+      canonical: restored,
       message: `Rollback to ${commit.id.slice(0, 8)}: ${commit.message}`,
     });
   }
@@ -351,6 +404,7 @@ export class AgentHub {
     const commits = await this.store.listCommits(user.id, agent.id);
     return {
       agent: { ...agent, handoffSummary: agent.handoffSummary },
+      canonical: cloneCanonical(agent.canonical),
       memories,
       knowledge,
       commits: commits.map((commit) => ({ id: commit.id, message: commit.message, createdAt: commit.createdAt })),
@@ -365,15 +419,22 @@ export class AgentHub {
     if (source.visibility !== "shared" && source.userId !== user.id) throw new AppError("该 Agent 未共享", 403);
 
     const newSlug = `${source.slug}-fork-${Date.now().toString(36)}`;
+    const sourceCanonical = withCanonical(source).canonical;
     const forked = await this.pushAgent(user, {
       slug: newSlug,
-      name: `${source.name} 副本`,
-      description: source.description,
-      category: source.category,
-      tags: source.tags,
+      name: `${sourceCanonical.name} 副本`,
+      description: sourceCanonical.description,
+      category: sourceCanonical.category,
+      tags: sourceCanonical.tags,
       visibility: "private",
-      persona: source.persona,
-      skills: source.skills,
+      persona: sourceCanonical.persona,
+      skills: sourceCanonical.skills,
+      sourcePlatform: sourceCanonical.sourcePlatform,
+      sourceModel: sourceCanonical.sourceModel,
+      sourceAgentId: sourceCanonical.sourceAgentId,
+      sharedMemories: sourceCanonical.sharedMemories,
+      knowledge: sourceCanonical.knowledge,
+      limits: [...sourceCanonical.limits, `Forked from ${source.slug}; private memories were not copied.`],
       message: `Fork from ${source.slug}${ownerHint ? ` (${ownerHint})` : ""}`,
     });
 
@@ -453,6 +514,66 @@ export class AgentHub {
     return this.getAgent(user, slug).then((agent) => this.store.listMemories(user.id, agent.id, includeArchived));
   }
 
+  private async syncCanonicalItems(user: UserRecord, agent: AgentRecord, canonical: CanonicalSnapshot, input: PushAgentInput) {
+    if (input.sharedMemories !== undefined || input.canonical?.sharedMemories) {
+      const existing = await this.store.listMemories(user.id, agent.id, true);
+      for (const memory of canonical.sharedMemories) {
+        const current = existing.find((item) => item.scope === "shared" && item.title === memory.title);
+        if (current && current.content === memory.content) continue;
+        if (current) {
+          const packed = await maybeCompressText(memory.content);
+          current.content = packed.gzipBase64 ? "" : packed.plain;
+          current.contentGz = packed.gzipBase64;
+          current.tags = uniqueTags(memory.tags);
+          current.category = memory.category || agent.category;
+          current.isArchived = false;
+          current.originalBytes = packed.originalBytes;
+          current.compressedBytes = packed.compressedBytes;
+          current.updatedAt = nowIso();
+          await this.store.saveMemory(current);
+        } else {
+          await this.commitMemory(user, {
+            agentSlug: agent.slug,
+            title: memory.title,
+            content: memory.content,
+            scope: "shared",
+            tags: memory.tags,
+            category: memory.category || agent.category,
+          });
+        }
+      }
+    }
+    if (input.knowledge !== undefined || input.canonical?.knowledge) {
+      const existing = await this.store.listKnowledge(user.id, agent.id, true);
+      for (const item of canonical.knowledge) {
+        const current = existing.find((row) => row.title === item.title);
+        if (current && current.content === item.content) continue;
+        if (current) {
+          const packed = await maybeCompressText(item.content);
+          current.content = packed.gzipBase64 ? "" : packed.plain;
+          current.contentGz = packed.gzipBase64;
+          current.tags = uniqueTags(item.tags);
+          current.category = item.category || agent.category;
+          current.sourceType = item.sourceType || current.sourceType;
+          current.isArchived = false;
+          current.originalBytes = packed.originalBytes;
+          current.compressedBytes = packed.compressedBytes;
+          current.updatedAt = nowIso();
+          await this.store.saveKnowledge(current);
+        } else {
+          await this.persistKnowledge(user, {
+            agentId: agent.id,
+            title: item.title,
+            content: item.content,
+            sourceType: item.sourceType || "note",
+            tags: item.tags,
+            category: item.category || agent.category,
+          });
+        }
+      }
+    }
+  }
+
   listKnowledge(user: UserRecord, slug?: string, includeArchived = false) {
     if (!slug) return this.store.listKnowledge(user.id, null, includeArchived);
     return this.getAgent(user, slug).then((agent) => this.store.listKnowledge(user.id, agent.id, includeArchived));
@@ -514,6 +635,75 @@ export class AgentHub {
     await this.store.replaceChunks(item.id, chunks);
     return { ...item, content };
   }
+}
+
+function withCanonical(agent: AgentRecord): AgentRecord {
+  if (agent.canonical?.version === 1) return { ...agent, canonical: cloneCanonical(agent.canonical) };
+  return { ...agent, canonical: reconstructCanonical(agent) };
+}
+
+function reconstructCanonical(agent: AgentRecord): CanonicalSnapshot {
+  return {
+    ...emptyCanonical(),
+    slug: agent.slug,
+    name: agent.name,
+    description: agent.description,
+    category: agent.category,
+    tags: agent.tags ?? [],
+    visibility: agent.visibility,
+    persona: agent.persona,
+    skills: agent.skills ?? [],
+    limits: ["This agent was stored before canonical snapshots; the snapshot was reconstructed from saved agent fields."],
+  };
+}
+
+function buildCanonicalSnapshot(input: PushAgentInput, existing: AgentRecord | null, slug: string): CanonicalSnapshot {
+  if (input.canonical?.version === 1) return cloneCanonical({ ...input.canonical, slug, name: input.name.trim() || input.canonical.name });
+  const previous = existing?.canonical;
+  const providedLimits = normalizeLimits(input.limits ?? previous?.limits);
+  const limits = [
+    ...providedLimits,
+    "Secrets, API keys, and credentials are not stored in the canonical snapshot.",
+    "Private memories stay outside the snapshot, share, and export.",
+  ];
+  if ((input.sourcePlatform ?? previous?.sourcePlatform) && providedLimits.length === 0) {
+    limits.push("Source-platform internals that were not included in this push were not stored.");
+  }
+  const snapshot: CanonicalSnapshot = {
+    version: 1,
+    slug,
+    name: input.name.trim().slice(0, 120),
+    description: (input.description ?? previous?.description ?? existing?.description ?? "").slice(0, 4_000),
+    category: (input.category ?? previous?.category ?? existing?.category ?? "").slice(0, 80),
+    tags: uniqueTags(input.tags ?? previous?.tags ?? existing?.tags),
+    visibility: visibilityOf(input.visibility, previous?.visibility ?? existing?.visibility ?? "private"),
+    persona: (input.persona ?? previous?.persona ?? existing?.persona ?? "").slice(0, 100_000),
+    skills: input.skills ? normalizeSkills(input.skills) : (previous?.skills ?? existing?.skills ?? []),
+    sourcePlatform: (input.sourcePlatform ?? previous?.sourcePlatform ?? "").slice(0, 80),
+    sourceModel: (input.sourceModel ?? previous?.sourceModel ?? "").slice(0, 80),
+    sourceAgentId: (input.sourceAgentId ?? previous?.sourceAgentId ?? "").slice(0, 120),
+    sharedMemories: input.sharedMemories !== undefined ? normalizeMemories(input.sharedMemories) : (previous?.sharedMemories ?? []),
+    knowledge: input.knowledge !== undefined ? normalizeKnowledge(input.knowledge) : (previous?.knowledge ?? []),
+    limits: [...new Set(limits)],
+  };
+  return snapshot;
+}
+
+function canonicalFromCommit(snapshotPlain: string | null, agent: AgentRecord, persona: string, skills: Skill[]): CanonicalSnapshot {
+  if (snapshotPlain) {
+    try {
+      const parsed = JSON.parse(snapshotPlain) as CanonicalSnapshot;
+      if (parsed?.version === 1) return cloneCanonical(parsed);
+    } catch {
+      // Older commits stored a smaller JSON blob.
+    }
+  }
+  return {
+    ...reconstructCanonical(agent),
+    persona,
+    skills,
+    limits: ["Rollback restored persona and skills from a commit that did not store a full canonical snapshot."],
+  };
 }
 
 function toMemoryIndex(memory: MemoryRecord): CompactIndexEntry {
