@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Ink Free", "Segoe Print", "Comic Sans MS", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans: "华文中宋", "STZhongsong", "Songti SC", "SimSun", "Noto Serif SC", "Noto Serif", serif;
   --color-ink: #f4efff;
   --color-muted: #b7adc9;
   --color-line: #3d3358;
@@ -162,23 +162,20 @@ select:focus {
   flex: none;
 }
 
-.star-mark.is-reading svg:first-child {
-  animation: star-bounce 2.8s ease-in-out infinite;
+.star-mark {
+  transition: transform 120ms ease-out;
 }
 
-.star-book {
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  transform: translateX(-50%);
+.star-idle {
+  animation: star-sway 3.2s ease-in-out infinite;
 }
 
-@keyframes star-bounce {
+@keyframes star-sway {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(-2deg);
   }
   50% {
-    transform: translateY(-3px);
+    transform: translateY(-2px) rotate(2deg);
   }
 }
