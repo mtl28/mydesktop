@@ -1,4 +1,4 @@
-import { handleHostedRequest } from "../src/server/runtime";
+import { handleHostedRequest } from "../src/server/runtime.js";
 
 export async function GET(request: Request) {
   return handleHostedRequest(request);

@@ -1,5 +1,5 @@
-import type { AgentRecord, KnowledgeRecord, MemoryRecord } from "./types";
-import { previewText } from "./text";
+import type { AgentRecord, KnowledgeRecord, MemoryRecord } from "./types.js";
+import { previewText } from "./text.js";
 
 export function buildHandoffSummary(options: {
   agent: AgentRecord;

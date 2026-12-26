@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { compressionStats } from "../../shared/compression";
-import { scoreText, slugify } from "../../shared/text";
+import { compressionStats } from "../../shared/compression.js";
+import { scoreText, slugify } from "../../shared/text.js";
 import type {
   AgentRecord,
   CategoryRecord,
@@ -19,9 +19,9 @@ import type {
   Skill,
   TokenRecord,
   UserRecord,
-} from "../../shared/types";
-import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate";
-import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
+} from "../../shared/types.js";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate.js";
+import type { DataStore, ListAgentsFilter, SearchFilter } from "./types.js";
 
 export class SupabaseStore implements DataStore {
   private client: SupabaseClient;

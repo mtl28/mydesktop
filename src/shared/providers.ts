@@ -1,4 +1,4 @@
-import type { ProviderPreset, TargetModel } from "./types";
+import type { ProviderPreset, TargetModel } from "./types.js";
 
 export const DEMO_PROVIDER_ID = "demo";
 export const DEMO_MODEL_ID = "demo-mock";

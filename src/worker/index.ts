@@ -1,8 +1,8 @@
-import { createApp } from "./app";
-import { isSupabaseConfigured } from "./auth";
-import { ensureDemoStore } from "./store/memory";
-import { SupabaseStore } from "./store/supabase";
-import type { EnvBindings } from "../shared/types";
+import { createApp } from "./app.js";
+import { isSupabaseConfigured } from "./auth.js";
+import { ensureDemoStore } from "./store/memory.js";
+import { SupabaseStore } from "./store/supabase.js";
+import type { EnvBindings } from "../shared/types.js";
 
 export default {
   async fetch(request: Request, env: EnvBindings, ctx: ExecutionContext): Promise<Response> {

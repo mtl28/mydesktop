@@ -1,12 +1,12 @@
-import { maybeCompressText, readCompressedText } from "../shared/compression";
+import { maybeCompressText, readCompressedText } from "../shared/compression.js";
 import {
   DEMO_MODEL_ID,
   DEMO_PROVIDER_ID,
   maskApiKey,
   presetInfo,
   PROVIDER_PRESETS,
-} from "../shared/providers";
-import { createId, nowIso, previewText } from "../shared/text";
+} from "../shared/providers.js";
+import { createId, nowIso, previewText } from "../shared/text.js";
 import type {
   ChatMessageRecord,
   ChatSessionRecord,
@@ -14,12 +14,12 @@ import type {
   ProviderRecord,
   PublicProvider,
   UserRecord,
-} from "../shared/types";
-import { assembleChatContext } from "./chat-context";
-import { completeChat, streamChat, type LlmMessage } from "./llm";
-import { assertSafeOutboundUrl } from "./safe-url";
-import { AgentHub, AppError } from "./services";
-import type { DataStore } from "./store/types";
+} from "../shared/types.js";
+import { assembleChatContext } from "./chat-context.js";
+import { completeChat, streamChat, type LlmMessage } from "./llm.js";
+import { assertSafeOutboundUrl } from "./safe-url.js";
+import { AgentHub, AppError } from "./services.js";
+import type { DataStore } from "./store/types.js";
 
 export class ChatWorkbench {
   constructor(

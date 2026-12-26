@@ -1,9 +1,9 @@
-import { maybeCompressText } from "../shared/compression";
-import { folderAncestors, noteExcerpt, parseWikilinks, toObsidianMarkdown } from "../shared/notes";
-import { createId, nowIso, scoreText, slugify, uniqueTags } from "../shared/text";
-import type { NoteFolderRecord, NoteRecord, UserRecord, Visibility } from "../shared/types";
-import { AppError } from "./services";
-import type { DataStore } from "./store/types";
+import { maybeCompressText } from "../shared/compression.js";
+import { folderAncestors, noteExcerpt, parseWikilinks, toObsidianMarkdown } from "../shared/notes.js";
+import { createId, nowIso, scoreText, slugify, uniqueTags } from "../shared/text.js";
+import type { NoteFolderRecord, NoteRecord, UserRecord, Visibility } from "../shared/types.js";
+import { AppError } from "./services.js";
+import type { DataStore } from "./store/types.js";
 
 export interface NoteInput {
   id?: string;

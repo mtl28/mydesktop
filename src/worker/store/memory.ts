@@ -1,5 +1,5 @@
-import { compressionStats } from "../../shared/compression";
-import { scoreText, slugify } from "../../shared/text";
+import { compressionStats } from "../../shared/compression.js";
+import { scoreText, slugify } from "../../shared/text.js";
 import type {
   AgentRecord,
   CategoryRecord,
@@ -16,9 +16,9 @@ import type {
   SearchHit,
   TokenRecord,
   UserRecord,
-} from "../../shared/types";
-import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate";
-import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
+} from "../../shared/types.js";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory, hydrateNote } from "./hydrate.js";
+import type { DataStore, ListAgentsFilter, SearchFilter } from "./types.js";
 
 export class MemoryStore implements DataStore {
   users = new Map<string, UserRecord>();
@@ -386,7 +386,7 @@ export async function seedDemoUser(store: DataStore, user: UserRecord): Promise<
 
 async function seedDemoStore(store: DataStore, user: UserRecord) {
   await store.ensureUser(user);
-  const { AgentHub } = await import("../services");
+  const { AgentHub } = await import("../services.js");
   const hub = new AgentHub(store);
   const existing = await store.getAgentBySlug(user.id, "research-aide");
   if (existing) {
@@ -423,7 +423,7 @@ async function seedDemoStore(store: DataStore, user: UserRecord) {
 async function seedDemoNotes(store: DataStore, user: UserRecord) {
   const existing = await store.getNoteBySlug(user.id, "transformer-jingdu");
   if (existing) return;
-  const { NotesVault } = await import("../notes");
+  const { NotesVault } = await import("../notes.js");
   const vault = new NotesVault(store);
   const agent = await store.getAgentBySlug(user.id, "research-aide");
   await vault.saveNote(user, {

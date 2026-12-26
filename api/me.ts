@@ -1,4 +1,4 @@
-import { getIdentity } from "../cursor/identity";
+import { getIdentity } from "../cursor/identity.js";
 
 export async function GET(request: Request) {
   const identity = await getIdentity(request);

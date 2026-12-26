@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { readFile } from "node:fs/promises";
-import { getHostedApp } from "./runtime";
+import { getHostedApp } from "./runtime.js";
 
 const app = await getHostedApp();
 

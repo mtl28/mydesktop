@@ -1,8 +1,8 @@
-import { createApp } from "../worker/app";
-import { isSupabaseConfigured } from "../worker/auth";
-import { ensureDemoStore } from "../worker/store/memory";
-import { SupabaseStore } from "../worker/store/supabase";
-import type { EnvBindings } from "../shared/types";
+import { createApp } from "../worker/app.js";
+import { isSupabaseConfigured } from "../worker/auth.js";
+import { ensureDemoStore } from "../worker/store/memory.js";
+import { SupabaseStore } from "../worker/store/supabase.js";
+import type { EnvBindings } from "../shared/types.js";
 
 let appPromise: Promise<ReturnType<typeof createApp>> | null = null;
 

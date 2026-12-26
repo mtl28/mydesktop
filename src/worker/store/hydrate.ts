@@ -1,5 +1,5 @@
-import { readCompressedText } from "../../shared/compression";
-import type { ChatMessageRecord, ChatSessionRecord, CommitRecord, KnowledgeRecord, MemoryRecord, NoteRecord } from "../../shared/types";
+import { readCompressedText } from "../../shared/compression.js";
+import type { ChatMessageRecord, ChatSessionRecord, CommitRecord, KnowledgeRecord, MemoryRecord, NoteRecord } from "../../shared/types.js";
 
 export async function hydrateMemory(memory: MemoryRecord): Promise<MemoryRecord> {
   const content = await readCompressedText(memory.content, memory.contentGz);

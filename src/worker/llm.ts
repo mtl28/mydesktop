@@ -1,6 +1,6 @@
-import { apiStyleFromPreset, DEMO_MODEL_ID } from "../shared/providers";
-import type { ChatRole, ProviderPreset } from "../shared/types";
-import { safeFetch } from "./safe-url";
+import { apiStyleFromPreset, DEMO_MODEL_ID } from "../shared/providers.js";
+import type { ChatRole, ProviderPreset } from "../shared/types.js";
+import { safeFetch } from "./safe-url.js";
 
 export interface LlmMessage {
   role: ChatRole;

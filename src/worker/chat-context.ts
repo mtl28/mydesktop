@@ -1,6 +1,6 @@
-import { adaptInstructions } from "../shared/model-adapter";
-import { targetModelFromPreset } from "../shared/providers";
-import { previewText, scoreText } from "../shared/text";
+import { adaptInstructions } from "../shared/model-adapter.js";
+import { targetModelFromPreset } from "../shared/providers.js";
+import { previewText, scoreText } from "../shared/text.js";
 import type {
   AgentRecord,
   ChatContextBundle,
@@ -8,8 +8,8 @@ import type {
   MemoryRecord,
   ProviderPreset,
   UserRecord,
-} from "../shared/types";
-import type { DataStore } from "./store/types";
+} from "../shared/types.js";
+import type { DataStore } from "./store/types.js";
 
 export async function assembleChatContext(options: {
   store: DataStore;

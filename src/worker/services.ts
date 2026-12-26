@@ -1,8 +1,8 @@
-import { maybeCompressText } from "../shared/compression";
-import { extractTextFromFile } from "../shared/extract";
-import { adaptInstructions, normalizeTargetModel } from "../shared/model-adapter";
-import { buildCategoryDigest, buildHandoffSummary } from "../shared/summarize";
-import { chunkText, createId, nowIso, previewText, randomToken, sha256Hex, slugify, uniqueTags } from "../shared/text";
+import { maybeCompressText } from "../shared/compression.js";
+import { extractTextFromFile } from "../shared/extract.js";
+import { adaptInstructions, normalizeTargetModel } from "../shared/model-adapter.js";
+import { buildCategoryDigest, buildHandoffSummary } from "../shared/summarize.js";
+import { chunkText, createId, nowIso, previewText, randomToken, sha256Hex, slugify, uniqueTags } from "../shared/text.js";
 import type {
   AgentRecord,
   CompactIndexEntry,
@@ -16,10 +16,10 @@ import type {
   TargetModel,
   UserRecord,
   Visibility,
-} from "../shared/types";
-import { embedText } from "./embeddings";
-import { SupabaseStore } from "./store/supabase";
-import type { DataStore } from "./store/types";
+} from "../shared/types.js";
+import { embedText } from "./embeddings.js";
+import { SupabaseStore } from "./store/supabase.js";
+import type { DataStore } from "./store/types.js";
 
 export class AppError extends Error {
   status: number;

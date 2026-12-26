@@ -1,7 +1,7 @@
-import type { UserRecord } from "../../shared/types";
-import { NotesVault } from "../notes";
-import { AppError, AgentHub } from "../services";
-import { MCP_TOOLS } from "./tools";
+import type { UserRecord } from "../../shared/types.js";
+import { NotesVault } from "../notes.js";
+import { AppError, AgentHub } from "../services.js";
+import { MCP_TOOLS } from "./tools.js";
 
 const PROTOCOL_VERSION = "2025-03-26";
 

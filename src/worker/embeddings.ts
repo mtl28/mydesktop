@@ -1,4 +1,4 @@
-import type { EnvBindings } from "../shared/types";
+import type { EnvBindings } from "../shared/types.js";
 
 export async function embedText(env: EnvBindings, text: string): Promise<number[] | null> {
   if (!env.OPENAI_API_KEY) return null;

@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { EnvBindings, UserRecord } from "../shared/types";
-import { resolveMcpUser, resolveWebUser } from "./auth";
-import { corsHeaders, handleMcpRequest } from "./mcp/server";
-import { ChatWorkbench, streamChat } from "./chat";
-import { NotesVault } from "./notes";
-import { AgentHub, AppError } from "./services";
-import type { DataStore } from "./store/types";
+import type { EnvBindings, UserRecord } from "../shared/types.js";
+import { resolveMcpUser, resolveWebUser } from "./auth.js";
+import { corsHeaders, handleMcpRequest } from "./mcp/server.js";
+import { ChatWorkbench, streamChat } from "./chat.js";
+import { NotesVault } from "./notes.js";
+import { AgentHub, AppError } from "./services.js";
+import type { DataStore } from "./store/types.js";
 
 type Variables = {
   user: UserRecord;

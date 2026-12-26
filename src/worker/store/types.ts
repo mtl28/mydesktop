@@ -14,7 +14,7 @@ import type {
   SearchHit,
   TokenRecord,
   UserRecord,
-} from "../../shared/types";
+} from "../../shared/types.js";
 
 export interface ListAgentsFilter {
   category?: string;

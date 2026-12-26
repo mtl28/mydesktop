@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { currentSession, fetchCurrentUser, loadConfig, resetConfigCache, type AppConfig } from "./api";
+import { currentSession, loadConfig, resetConfigCache, type AppConfig } from "./api";
 import { Layout } from "./components/Layout";
 import { AgentWorkspacePage } from "./pages/AgentWorkspace";
 import { ChatWorkbenchPage } from "./pages/ChatWorkbench";
@@ -25,7 +25,8 @@ export function App() {
         if (cancelled) return;
         setConfig(cfg);
         if (cfg.demoMode) {
-          setAuthed(await fetchCurrentUser());
+          // The private host already requires a signed-in viewer before this page loads.
+          setAuthed(true);
         } else {
           const session = await currentSession();
           setAuthed(Boolean(session));

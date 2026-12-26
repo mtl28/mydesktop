@@ -1,9 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { getIdentity, type VerifiedIdentity } from "../../cursor/identity";
-import type { EnvBindings, UserRecord } from "../shared/types";
-import { seedDemoUser } from "./store/memory";
-import type { DataStore } from "./store/types";
-import { AppError, AgentHub } from "./services";
+import { getIdentity, type VerifiedIdentity } from "../../cursor/identity.js";
+import type { EnvBindings, UserRecord } from "../shared/types.js";
+import { seedDemoUser } from "./store/memory.js";
+import type { DataStore } from "./store/types.js";
+import { AppError, AgentHub } from "./services.js";
 
 export function isSupabaseConfigured(env: EnvBindings): boolean {
   return Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);

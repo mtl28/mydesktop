@@ -1,4 +1,4 @@
-import type { Skill, TargetModel } from "./types";
+import type { Skill, TargetModel } from "./types.js";
 
 export function normalizeTargetModel(value: string | undefined | null): TargetModel {
   const v = (value ?? "generic").toLowerCase();
