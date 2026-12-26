@@ -17,6 +17,7 @@ import type {
 } from "../shared/types";
 import { assembleChatContext } from "./chat-context";
 import { completeChat, streamChat, type LlmMessage } from "./llm";
+import { assertSafeOutboundUrl } from "./safe-url";
 import { AgentHub, AppError } from "./services";
 import type { DataStore } from "./store/types";
 
@@ -56,6 +57,11 @@ export class ChatWorkbench {
     if (!modelId) throw new AppError("请填写 model_id");
     const baseUrl = (input.baseUrl ?? existing?.baseUrl ?? info.baseUrl).trim();
     if (!baseUrl) throw new AppError("请填写 base_url");
+    try {
+      await assertSafeOutboundUrl(baseUrl);
+    } catch (error) {
+      throw new AppError(error instanceof Error ? error.message : "模型地址不被允许");
+    }
     const timestamp = nowIso();
     const record: ProviderRecord = {
       id: existing?.id ?? createId(),

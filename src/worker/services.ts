@@ -196,6 +196,7 @@ export class AgentHub {
       category?: string;
     },
   ): Promise<KnowledgeRecord> {
+    if (input.bytes.byteLength > 10 * 1024 * 1024) throw new AppError("文件不能超过 10 MB");
     const agent = input.agentSlug ? await this.getAgent(user, input.agentSlug) : null;
     const extracted = input.extractedText?.trim()
       ? { text: input.extractedText, sourceType: "file" }
@@ -467,7 +468,8 @@ export class AgentHub {
     },
   ): Promise<KnowledgeRecord> {
     if (!input.title?.trim()) throw new AppError("title 不能为空");
-    const packed = await maybeCompressText(input.content || "");
+    const content = (input.content || "").slice(0, 400_000);
+    const packed = await maybeCompressText(content);
     const timestamp = nowIso();
     const item: KnowledgeRecord = {
       id: createId(),
@@ -489,21 +491,23 @@ export class AgentHub {
       updatedAt: timestamp,
     };
     await this.store.saveKnowledge(item);
-    const chunks = chunkText(input.content || item.title).map((content, index) => ({
-      id: createId(),
-      knowledgeItemId: item.id,
-      userId: user.id,
-      chunkIndex: index,
-      content,
-      embedding: null as number[] | null,
-    }));
+    const chunks = chunkText(content || item.title)
+      .slice(0, 200)
+      .map((chunk, index) => ({
+        id: createId(),
+        knowledgeItemId: item.id,
+        userId: user.id,
+        chunkIndex: index,
+        content: chunk,
+        embedding: null as number[] | null,
+      }));
     if (this.env.OPENAI_API_KEY) {
-      for (const chunk of chunks) {
+      for (const chunk of chunks.slice(0, 40)) {
         chunk.embedding = await embedText(this.env, chunk.content);
       }
     }
     await this.store.replaceChunks(item.id, chunks);
-    return { ...item, content: input.content };
+    return { ...item, content };
   }
 }
 

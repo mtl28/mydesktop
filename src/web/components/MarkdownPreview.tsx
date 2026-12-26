@@ -35,8 +35,8 @@ function renderMarkdown(source: string): string {
     return token;
   };
 
-  let text = source.replace(/```([\s\S]*?)```/g, (_, code: string) =>
-    stash(`<pre class="note-code"><code>${escapeHtml(code.replace(/^\w+\n/, ""))}</code></pre>`),
+  let text = escapeHtml(source).replace(/```([\s\S]*?)```/g, (_, code: string) =>
+    stash(`<pre class="note-code"><code>${code.replace(/^\w+\n/, "")}</code></pre>`),
   );
 
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr: string) => stash(renderKatex(expr, true)));
@@ -44,11 +44,11 @@ function renderMarkdown(source: string): string {
   text = text.replace(/\\\((.+?)\\\)/g, (_, expr: string) => stash(renderKatex(expr, false)));
   text = text.replace(/(^|[^$])\$([^$\n]+?)\$/g, (_, prefix: string, expr: string) => `${prefix}${stash(renderKatex(expr, false))}`);
   text = text.replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, (_, title: string, alias?: string) =>
-    stash(`<button type="button" class="wikilink" data-wikilink="${escapeHtml(title.trim())}">${escapeHtml((alias || title).trim())}</button>`),
+    stash(`<button type="button" class="wikilink" data-wikilink="${title.trim()}">${(alias || title).trim()}</button>`),
   );
 
   const parsed = marked.parse(text, { async: false, gfm: true, breaks: true }) as string;
-  return parsed.replace(/@@SLOT(\d+)@@/g, (_, index: string) => slots[Number(index)] ?? "");
+  return sanitizeHtml(parsed.replace(/@@SLOT(\d+)@@/g, (_, index: string) => slots[Number(index)] ?? ""));
 }
 
 function renderKatex(expr: string, displayMode: boolean): string {
@@ -65,4 +65,12 @@ function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function sanitizeHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<(iframe|object|embed|link|meta|form)[\s\S]*?>[\s\S]*?<\/\1>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s(href|src)\s*=\s*(['"])\s*javascript:[\s\S]*?\2/gi, "");
 }

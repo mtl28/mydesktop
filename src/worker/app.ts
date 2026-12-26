@@ -24,7 +24,15 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
   app.use(
     "*",
     cors({
-      origin: "*",
+      origin: (origin, c) => {
+        if (!origin) return "";
+        if (env.PUBLIC_ORIGIN && origin === env.PUBLIC_ORIGIN) return origin;
+        try {
+          return origin === new URL(c.req.url).origin ? origin : "";
+        } catch {
+          return "";
+        }
+      },
       allowHeaders: ["Authorization", "Content-Type", "Accept", "Mcp-Session-Id", "MCP-Protocol-Version", "X-Mydesktop-Demo"],
       exposeHeaders: ["Mcp-Session-Id"],
     }),

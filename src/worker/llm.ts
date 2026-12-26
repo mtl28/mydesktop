@@ -1,5 +1,6 @@
 import { apiStyleFromPreset, DEMO_MODEL_ID } from "../shared/providers";
 import type { ChatRole, ProviderPreset } from "../shared/types";
+import { safeFetch } from "./safe-url";
 
 export interface LlmMessage {
   role: ChatRole;
@@ -59,7 +60,7 @@ export function demoReply(messages: LlmMessage[]): string {
 }
 
 async function completeOpenAi(request: LlmRequest): Promise<string> {
-  const response = await fetch(`${trimSlash(request.baseUrl)}/chat/completions`, {
+  const response = await safeFetch(`${trimSlash(request.baseUrl)}/chat/completions`, {
     method: "POST",
     headers: openAiHeaders(request),
     body: JSON.stringify({
@@ -74,7 +75,7 @@ async function completeOpenAi(request: LlmRequest): Promise<string> {
 }
 
 async function* streamOpenAi(request: LlmRequest): AsyncGenerator<string> {
-  const response = await fetch(`${trimSlash(request.baseUrl)}/chat/completions`, {
+  const response = await safeFetch(`${trimSlash(request.baseUrl)}/chat/completions`, {
     method: "POST",
     headers: openAiHeaders(request),
     body: JSON.stringify({
@@ -102,7 +103,7 @@ async function* streamOpenAi(request: LlmRequest): AsyncGenerator<string> {
 
 async function completeAnthropic(request: LlmRequest): Promise<string> {
   const { system, messages } = splitSystem(request.messages);
-  const response = await fetch(`${trimSlash(request.baseUrl)}/v1/messages`, {
+  const response = await safeFetch(`${trimSlash(request.baseUrl)}/v1/messages`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -123,7 +124,7 @@ async function completeAnthropic(request: LlmRequest): Promise<string> {
 
 async function* streamAnthropic(request: LlmRequest): AsyncGenerator<string> {
   const { system, messages } = splitSystem(request.messages);
-  const response = await fetch(`${trimSlash(request.baseUrl)}/v1/messages`, {
+  const response = await safeFetch(`${trimSlash(request.baseUrl)}/v1/messages`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -154,7 +155,7 @@ async function* streamAnthropic(request: LlmRequest): AsyncGenerator<string> {
 
 async function completeGemini(request: LlmRequest): Promise<string> {
   const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:generateContent?key=${encodeURIComponent(request.apiKey)}`;
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(toGeminiBody(request.messages)),
@@ -169,7 +170,7 @@ async function completeGemini(request: LlmRequest): Promise<string> {
 
 async function* streamGemini(request: LlmRequest): AsyncGenerator<string> {
   const url = `${trimSlash(request.baseUrl)}/models/${encodeURIComponent(request.modelId)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(request.apiKey)}`;
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(toGeminiBody(request.messages)),
