@@ -3,9 +3,11 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { currentSession, loadConfig, type AppConfig } from "./api";
 import { Layout } from "./components/Layout";
 import { AgentWorkspacePage } from "./pages/AgentWorkspace";
+import { ChatWorkbenchPage } from "./pages/ChatWorkbench";
 import { DashboardPage } from "./pages/Dashboard";
 import { LoginPage } from "./pages/Login";
 import { McpConnectPage } from "./pages/McpConnect";
+import { ModelsPage } from "./pages/Models";
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -40,6 +42,8 @@ export function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="chat" element={<ChatWorkbenchPage />} />
+        <Route path="models" element={<ModelsPage />} />
         <Route path="agents/:slug" element={<AgentWorkspacePage />} />
         <Route path="mcp" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
       </Route>

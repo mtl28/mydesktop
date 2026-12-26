@@ -7,15 +7,18 @@ import type {
   CommitRecord,
   DashboardStats,
   EnvBindings,
+  ChatMessageRecord,
+  ChatSessionRecord,
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  ProviderRecord,
   SearchHit,
   Skill,
   TokenRecord,
   UserRecord,
 } from "../../shared/types";
-import { hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
 import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
 
 export class SupabaseStore implements DataStore {
@@ -328,6 +331,71 @@ export class SupabaseStore implements DataStore {
     const { error } = await this.client.from("knowledge_chunks").update({ embedding }).eq("id", chunkId);
     if (error) throw error;
   }
+
+  async listProviders(userId: string): Promise<ProviderRecord[]> {
+    const { data, error } = await this.client.from("llm_providers").select("*").eq("user_id", userId).order("updated_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(mapProvider);
+  }
+
+  async getProvider(userId: string, id: string): Promise<ProviderRecord | null> {
+    const { data, error } = await this.client.from("llm_providers").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? mapProvider(data) : null;
+  }
+
+  async saveProvider(provider: ProviderRecord): Promise<ProviderRecord> {
+    const { error } = await this.client.from("llm_providers").upsert(unmapProvider(provider));
+    if (error) throw error;
+    return provider;
+  }
+
+  async deleteProvider(userId: string, id: string): Promise<void> {
+    const { error } = await this.client.from("llm_providers").delete().eq("user_id", userId).eq("id", id);
+    if (error) throw error;
+  }
+
+  async listChatSessions(userId: string, includeArchived = false): Promise<ChatSessionRecord[]> {
+    let query = this.client.from("chat_sessions").select("*").eq("user_id", userId).order("updated_at", { ascending: false });
+    if (!includeArchived) query = query.eq("is_archived", false);
+    const { data, error } = await query;
+    if (error) throw error;
+    return Promise.all((data ?? []).map(mapChatSession).map(hydrateChatSession));
+  }
+
+  async getChatSession(userId: string, id: string): Promise<ChatSessionRecord | null> {
+    const { data, error } = await this.client.from("chat_sessions").select("*").eq("user_id", userId).eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? hydrateChatSession(mapChatSession(data)) : null;
+  }
+
+  async saveChatSession(session: ChatSessionRecord): Promise<ChatSessionRecord> {
+    const stored = {
+      ...unmapChatSession(session),
+      transcript_plain: session.transcriptGz ? null : session.transcriptPlain,
+    };
+    const { error } = await this.client.from("chat_sessions").upsert(stored);
+    if (error) throw error;
+    return session;
+  }
+
+  async listChatMessages(userId: string, sessionId: string): Promise<ChatMessageRecord[]> {
+    const { data, error } = await this.client
+      .from("chat_messages")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true });
+    if (error) throw error;
+    return Promise.all((data ?? []).map(mapChatMessage).map(hydrateChatMessage));
+  }
+
+  async saveChatMessage(message: ChatMessageRecord): Promise<ChatMessageRecord> {
+    const stored = { ...unmapChatMessage(message), content: message.contentGz ? "" : message.content };
+    const { error } = await this.client.from("chat_messages").upsert(stored);
+    if (error) throw error;
+    return message;
+  }
 }
 
 function mapCategory(row: Record<string, unknown>): CategoryRecord {
@@ -542,5 +610,103 @@ function unmapToken(token: TokenRecord) {
     last_used_at: token.lastUsedAt,
     revoked_at: token.revokedAt,
     created_at: token.createdAt,
+  };
+}
+
+function mapProvider(row: Record<string, unknown>): ProviderRecord {
+  const preset = String(row.preset);
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    preset: preset === "openai" || preset === "anthropic" || preset === "gemini" || preset === "deepseek" || preset === "openrouter" ? preset : "custom",
+    displayName: String(row.display_name ?? ""),
+    baseUrl: String(row.base_url ?? ""),
+    apiKey: String(row.api_key ?? ""),
+    modelId: String(row.model_id ?? ""),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function unmapProvider(provider: ProviderRecord) {
+  return {
+    id: provider.id,
+    user_id: provider.userId,
+    preset: provider.preset,
+    display_name: provider.displayName,
+    base_url: provider.baseUrl,
+    api_key: provider.apiKey,
+    model_id: provider.modelId,
+    created_at: provider.createdAt,
+    updated_at: provider.updatedAt,
+  };
+}
+
+function mapChatSession(row: Record<string, unknown>): ChatSessionRecord {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    title: String(row.title ?? "新对话"),
+    agentId: (row.agent_id as string | null) ?? null,
+    providerId: String(row.provider_id ?? "demo"),
+    modelId: String(row.model_id ?? "demo-mock"),
+    isArchived: Boolean(row.is_archived),
+    transcriptPlain: (row.transcript_plain as string | null) ?? null,
+    transcriptGz: (row.transcript_gz as string | null) ?? null,
+    originalBytes: Number(row.original_bytes ?? 0),
+    compressedBytes: Number(row.compressed_bytes ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function unmapChatSession(session: ChatSessionRecord) {
+  return {
+    id: session.id,
+    user_id: session.userId,
+    title: session.title,
+    agent_id: session.agentId,
+    provider_id: session.providerId,
+    model_id: session.modelId,
+    is_archived: session.isArchived,
+    transcript_plain: session.transcriptPlain,
+    transcript_gz: session.transcriptGz,
+    original_bytes: session.originalBytes,
+    compressed_bytes: session.compressedBytes,
+    created_at: session.createdAt,
+    updated_at: session.updatedAt,
+  };
+}
+
+function mapChatMessage(row: Record<string, unknown>): ChatMessageRecord {
+  const role = String(row.role);
+  return {
+    id: String(row.id),
+    sessionId: String(row.session_id),
+    userId: String(row.user_id),
+    role: role === "assistant" || role === "system" ? role : "user",
+    content: String(row.content ?? ""),
+    contentGz: (row.content_gz as string | null) ?? null,
+    providerId: (row.provider_id as string | null) ?? null,
+    modelId: (row.model_id as string | null) ?? null,
+    originalBytes: Number(row.original_bytes ?? 0),
+    compressedBytes: Number(row.compressed_bytes ?? 0),
+    createdAt: String(row.created_at),
+  };
+}
+
+function unmapChatMessage(message: ChatMessageRecord) {
+  return {
+    id: message.id,
+    session_id: message.sessionId,
+    user_id: message.userId,
+    role: message.role,
+    content: message.content,
+    content_gz: message.contentGz,
+    provider_id: message.providerId,
+    model_id: message.modelId,
+    original_bytes: message.originalBytes,
+    compressed_bytes: message.compressedBytes,
+    created_at: message.createdAt,
   };
 }

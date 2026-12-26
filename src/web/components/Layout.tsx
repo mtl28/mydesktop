@@ -17,6 +17,12 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
             <NavLink to="/" end className={navClass}>
               工作台
             </NavLink>
+            <NavLink to="/chat" className={navClass}>
+              对话工作台
+            </NavLink>
+            <NavLink to="/models" className={navClass}>
+              模型配置
+            </NavLink>
             <NavLink to="/mcp" className={navClass}>
               MCP 连接
             </NavLink>

@@ -1,11 +1,14 @@
 import type {
   AgentRecord,
   CategoryRecord,
+  ChatMessageRecord,
+  ChatSessionRecord,
   CommitRecord,
   DashboardStats,
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  ProviderRecord,
   SearchHit,
   TokenRecord,
   UserRecord,
@@ -59,4 +62,15 @@ export interface DataStore {
 
   stats(userId: string): Promise<DashboardStats>;
   uploadFile?(userId: string, path: string, bytes: Uint8Array, mimeType: string): Promise<string>;
+
+  listProviders(userId: string): Promise<ProviderRecord[]>;
+  getProvider(userId: string, id: string): Promise<ProviderRecord | null>;
+  saveProvider(provider: ProviderRecord): Promise<ProviderRecord>;
+  deleteProvider(userId: string, id: string): Promise<void>;
+
+  listChatSessions(userId: string, includeArchived?: boolean): Promise<ChatSessionRecord[]>;
+  getChatSession(userId: string, id: string): Promise<ChatSessionRecord | null>;
+  saveChatSession(session: ChatSessionRecord): Promise<ChatSessionRecord>;
+  listChatMessages(userId: string, sessionId: string): Promise<ChatMessageRecord[]>;
+  saveChatMessage(message: ChatMessageRecord): Promise<ChatMessageRecord>;
 }

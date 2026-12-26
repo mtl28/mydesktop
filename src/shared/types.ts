@@ -1,7 +1,9 @@
 export type Visibility = "private" | "shared";
 export type MemoryScope = "shared" | "private";
 export type TargetModel = "claude" | "gpt" | "gemini" | "generic";
-export type ItemKind = "agent" | "memory" | "knowledge";
+export type ItemKind = "agent" | "memory" | "knowledge" | "chat";
+export type ProviderPreset = "openai" | "anthropic" | "gemini" | "deepseek" | "openrouter" | "custom" | "demo";
+export type ChatRole = "system" | "user" | "assistant";
 export type ExpandKind = "memory" | "knowledge" | "commit" | "agent";
 
 export interface Skill {
@@ -168,6 +170,67 @@ export interface PullBundle {
   memoryIndex: CompactIndexEntry[];
   knowledgeIndex: CompactIndexEntry[];
   note: string;
+}
+
+export interface ProviderRecord {
+  id: string;
+  userId: string;
+  preset: Exclude<ProviderPreset, "demo">;
+  displayName: string;
+  baseUrl: string;
+  apiKey: string;
+  modelId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicProvider {
+  id: string;
+  preset: ProviderPreset;
+  displayName: string;
+  baseUrl: string;
+  modelId: string;
+  apiKeyMasked: string;
+  hasApiKey: boolean;
+  isDemo: boolean;
+}
+
+export interface ChatSessionRecord {
+  id: string;
+  userId: string;
+  title: string;
+  agentId: string | null;
+  providerId: string;
+  modelId: string;
+  isArchived: boolean;
+  transcriptPlain: string | null;
+  transcriptGz: string | null;
+  originalBytes: number;
+  compressedBytes: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  sessionId: string;
+  userId: string;
+  role: ChatRole;
+  content: string;
+  contentGz: string | null;
+  providerId: string | null;
+  modelId: string | null;
+  originalBytes: number;
+  compressedBytes: number;
+  createdAt: string;
+}
+
+export interface ChatContextBundle {
+  targetModel: TargetModel;
+  systemPrompt: string;
+  agentSlug: string | null;
+  memoryIds: string[];
+  knowledgeIds: string[];
 }
 
 export interface EnvBindings {

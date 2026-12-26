@@ -3,17 +3,20 @@ import { cors } from "hono/cors";
 import type { EnvBindings, UserRecord } from "../shared/types";
 import { resolveMcpUser, resolveWebUser } from "./auth";
 import { corsHeaders, handleMcpRequest } from "./mcp/server";
+import { ChatWorkbench, streamChat } from "./chat";
 import { AgentHub, AppError } from "./services";
 import type { DataStore } from "./store/types";
 
 type Variables = {
   user: UserRecord;
   hub: AgentHub;
+  chat: ChatWorkbench;
 };
 
 export function createApp(store: DataStore, env: EnvBindings = {}) {
   const app = new Hono<{ Bindings: EnvBindings; Variables: Variables }>();
   const hub = new AgentHub(store, env);
+  const chat = new ChatWorkbench(store, hub);
 
   app.use(
     "*",
@@ -60,6 +63,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
     const user = await resolveWebUser(c.req.raw, env, store);
     c.set("user", user);
     c.set("hub", hub);
+    c.set("chat", chat);
     await next();
   });
 
@@ -190,6 +194,85 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
     return c.json(await hub.createToken(c.get("user"), String(body.name ?? "MCP Token")));
   });
   app.post("/api/tokens/:id/revoke", async (c) => c.json({ token: await hub.revokeToken(c.get("user"), c.req.param("id")) }));
+
+  app.get("/api/providers/presets", (c) => c.json({ presets: chat.presets() }));
+  app.get("/api/providers", async (c) => c.json({ providers: await chat.listProviders(c.get("user")) }));
+  app.post("/api/providers", async (c) => {
+    const body = await c.req.json();
+    return c.json({ provider: await chat.saveProvider(c.get("user"), body) });
+  });
+  app.delete("/api/providers/:id", async (c) => c.json(await chat.deleteProvider(c.get("user"), c.req.param("id"))));
+
+  app.get("/api/chat/sessions", async (c) =>
+    c.json({ sessions: await chat.listSessions(c.get("user"), c.req.query("include_archived") === "true") }),
+  );
+  app.post("/api/chat/sessions", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json({ session: await chat.createSession(c.get("user"), body) });
+  });
+  app.get("/api/chat/sessions/:id", async (c) => c.json(await chat.getSession(c.get("user"), c.req.param("id"))));
+  app.patch("/api/chat/sessions/:id", async (c) => {
+    const body = await c.req.json();
+    return c.json({ session: await chat.updateSession(c.get("user"), c.req.param("id"), body) });
+  });
+  app.post("/api/chat/sessions/:id/messages", async (c) => {
+    const body = await c.req.json();
+    const result = await chat.sendMessage(c.get("user"), c.req.param("id"), {
+      content: String(body.content ?? ""),
+      providerId: body.providerId,
+      stream: Boolean(body.stream),
+    });
+    if (!result.stream) return c.json(result);
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (payload: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        try {
+          send({ type: "user", message: result.userMessage, context: result.context });
+          let reply = "";
+          for await (const delta of streamChat({
+            preset: result.resolved.publicProvider.preset,
+            baseUrl: result.resolved.baseUrl,
+            apiKey: result.resolved.apiKey,
+            modelId: result.resolved.publicProvider.modelId,
+            messages: result.llmMessages,
+            stream: true,
+          })) {
+            reply += delta;
+            send({ type: "delta", text: delta });
+          }
+          const assistantMessage = await chat.finishAssistantStream(
+            c.get("user"),
+            result.session,
+            reply,
+            result.resolved.publicProvider.id,
+            result.resolved.publicProvider.modelId,
+          );
+          send({ type: "done", message: assistantMessage, session: result.session });
+        } catch (error) {
+          send({ type: "error", error: error instanceof Error ? error.message : "对话失败" });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+      },
+    });
+  });
+  app.post("/api/chat/sessions/:id/memory", async (c) => {
+    const body = await c.req.json();
+    return c.json({ memory: await chat.saveMessageToMemory(c.get("user"), c.req.param("id"), body) });
+  });
+  app.post("/api/chat/sessions/:id/handoff", async (c) => c.json(await chat.updateHandoffFromChat(c.get("user"), c.req.param("id"))));
+  app.post("/api/chat/sessions/:id/archive", async (c) => {
+    const body = await c.req.json().catch(() => ({}));
+    return c.json({ session: await chat.archiveSession(c.get("user"), c.req.param("id"), body.archived !== false) });
+  });
 
   app.onError((error, c) => {
     const err = error as AppError;

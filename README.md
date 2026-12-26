@@ -14,6 +14,7 @@
 - 归类、归档、汇总：分类与标签、归档开关、单 Agent 交接摘要、分类 digest
 - 双层压缩：存储层 gzip（Workers 可用的 `CompressionStream`），上下文层 `pull_agent` 返回精简包，`expand_detail` 按需展开原文
 - Remote MCP（`/mcp`，Streamable HTTP），Bearer Token 认证
+- 内置多模型对话工作台（BYOK）：可配置 OpenAI / Claude / Gemini / DeepSeek / OpenRouter / 自定义兼容接口，并挂载 Agent 上下文
 - 中文 Web 管理界面
 
 ## 本地运行
@@ -38,7 +39,10 @@ npm run build
 ## 配置 Supabase
 
 1. 新建一个 [Supabase](https://supabase.com) 免费项目。
-2. 打开 **SQL Editor**，完整执行 [`supabase/migrations/20251226000000_init.sql`](supabase/migrations/20251226000000_init.sql)。该脚本是幂等的，可重复执行。
+2. 打开 **SQL Editor**，按顺序完整执行：
+   - [`supabase/migrations/20251226000000_init.sql`](supabase/migrations/20251226000000_init.sql)
+   - [`supabase/migrations/20251226010000_chat_byok.sql`](supabase/migrations/20251226010000_chat_byok.sql)
+   两份脚本都是幂等的，可重复执行。
 3. 在 **Authentication → Providers** 中启用 Email。
 4. 在 **Storage** 中确认已存在私有 bucket `knowledge-files`（迁移脚本会创建）。
 5. 复制 Project URL、`anon` key、`service_role` key。
@@ -112,6 +116,22 @@ npm run deploy
 
 也可在 Cloudflare Dashboard → Workers → mydesktop → Settings → Domains & Routes 中手动添加 Custom Domain。
 
+## 内置多模型对话（BYOK）
+
+1. 打开 **模型配置**，选择 OpenAI、Anthropic、Gemini、DeepSeek、OpenRouter 或 Custom OpenAI-compatible。
+2. 填写 `base_url`、`model_id` 和你自己的 API Key。保存后接口只返回掩码（例如 `sk-****1234`），原始密钥不会回到前端。
+3. 打开 **对话工作台**：
+   - 顶部可选择挂载哪个 Agent，或进行不挂载的普通对话
+   - 可随时切换底层模型
+   - 发送消息时，Worker 会组装该 Agent 的 persona / skills、交接摘要，以及未归档的共享 + 私有记忆和相关知识
+4. 对话中可以把某条消息写入共享或私有记忆，也可以一键更新 Agent 交接摘要，或归档并 gzip 压缩整个会话。
+5. 未配置任何 Key 时，可直接使用内置 **Demo 演示模型**，无需付费 API。
+
+Worker 会按提供商调用：
+- OpenAI 兼容：`/chat/completions`（OpenAI、DeepSeek、OpenRouter、Custom）
+- Anthropic：Messages API
+- Gemini：`generateContent` / `streamGenerateContent`
+
 ## 连接 Claude / ChatGPT / Cursor
 
 1. 打开 Web 界面的 **MCP 连接** 页。
@@ -180,3 +200,4 @@ wrangler.jsonc           Cloudflare 部署配置
 - 数据表启用 RLS，按 `auth.uid()` 隔离。
 - MCP Token 只保存 SHA-256 哈希，可在界面吊销。
 - 私有记忆不会进入导出、共享读取或复刻结果。
+- 模型 API Key 只保存在服务端；列表与保存接口一律返回掩码。

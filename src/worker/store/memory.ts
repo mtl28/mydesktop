@@ -5,14 +5,17 @@ import type {
   CategoryRecord,
   CommitRecord,
   DashboardStats,
+  ChatMessageRecord,
+  ChatSessionRecord,
   KnowledgeChunk,
   KnowledgeRecord,
   MemoryRecord,
+  ProviderRecord,
   SearchHit,
   TokenRecord,
   UserRecord,
 } from "../../shared/types";
-import { hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
+import { hydrateChatMessage, hydrateChatSession, hydrateCommit, hydrateKnowledge, hydrateMemory } from "./hydrate";
 import type { DataStore, ListAgentsFilter, SearchFilter } from "./types";
 
 export class MemoryStore implements DataStore {
@@ -25,6 +28,9 @@ export class MemoryStore implements DataStore {
   chunks = new Map<string, KnowledgeChunk>();
   tokens = new Map<string, TokenRecord>();
   files = new Map<string, { bytes: Uint8Array; mimeType: string }>();
+  providers = new Map<string, ProviderRecord>();
+  chatSessions = new Map<string, ChatSessionRecord>();
+  chatMessages = new Map<string, ChatMessageRecord>();
 
   async getUserById(userId: string): Promise<UserRecord | null> {
     return this.users.get(userId) ?? null;
@@ -249,6 +255,58 @@ export class MemoryStore implements DataStore {
     const storagePath = `${userId}/${path}`;
     this.files.set(storagePath, { bytes, mimeType });
     return storagePath;
+  }
+
+  async listProviders(userId: string): Promise<ProviderRecord[]> {
+    return [...this.providers.values()]
+      .filter((item) => item.userId === userId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async getProvider(userId: string, id: string): Promise<ProviderRecord | null> {
+    const provider = this.providers.get(id);
+    return provider && provider.userId === userId ? provider : null;
+  }
+
+  async saveProvider(provider: ProviderRecord): Promise<ProviderRecord> {
+    this.providers.set(provider.id, provider);
+    return provider;
+  }
+
+  async deleteProvider(userId: string, id: string): Promise<void> {
+    const provider = this.providers.get(id);
+    if (provider && provider.userId === userId) this.providers.delete(id);
+  }
+
+  async listChatSessions(userId: string, includeArchived = false): Promise<ChatSessionRecord[]> {
+    const rows = [...this.chatSessions.values()]
+      .filter((item) => item.userId === userId)
+      .filter((item) => includeArchived || !item.isArchived)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return Promise.all(rows.map(hydrateChatSession));
+  }
+
+  async getChatSession(userId: string, id: string): Promise<ChatSessionRecord | null> {
+    const session = this.chatSessions.get(id);
+    if (!session || session.userId !== userId) return null;
+    return hydrateChatSession(session);
+  }
+
+  async saveChatSession(session: ChatSessionRecord): Promise<ChatSessionRecord> {
+    this.chatSessions.set(session.id, session);
+    return session;
+  }
+
+  async listChatMessages(userId: string, sessionId: string): Promise<ChatMessageRecord[]> {
+    const rows = [...this.chatMessages.values()]
+      .filter((item) => item.userId === userId && item.sessionId === sessionId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return Promise.all(rows.map(hydrateChatMessage));
+  }
+
+  async saveChatMessage(message: ChatMessageRecord): Promise<ChatMessageRecord> {
+    this.chatMessages.set(message.id, message);
+    return message;
   }
 }
 
