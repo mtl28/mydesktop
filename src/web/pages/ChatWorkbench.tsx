@@ -199,7 +199,7 @@ export function ChatWorkbenchPage() {
     setNoteDraft({
       title: message.content.replace(/\s+/g, " ").slice(0, 32) || "对话笔记",
       content: message.content,
-      folder: "论文精读/LLM",
+      folder: "对话摘录",
       tags: "chat, capture",
       citationRef: "",
       sourceModel: message.modelId || provider?.modelId || "demo-mock",
