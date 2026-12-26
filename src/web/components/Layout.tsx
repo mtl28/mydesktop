@@ -30,14 +30,16 @@ export function Layout({ demoMode, onSignedOut }: { demoMode: boolean; onSignedO
               MCP 连接
             </NavLink>
             {demoMode ? <span className="rounded-full bg-accent-soft px-2 py-1 text-xs text-accent">演示模式</span> : null}
-            <button
-              className="rounded-lg border border-line px-3 py-1.5 text-muted hover:bg-paper"
-              onClick={() => {
-                void signOut().then(onSignedOut);
-              }}
-            >
-              退出
-            </button>
+            {demoMode ? null : (
+              <button
+                className="rounded-lg border border-line px-3 py-1.5 text-muted hover:bg-paper"
+                onClick={() => {
+                  void signOut().then(onSignedOut);
+                }}
+              >
+                退出
+              </button>
+            )}
           </nav>
         </div>
       </header>

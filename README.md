@@ -4,7 +4,7 @@
 
 产品展示名为 **athelenena**。GitHub 仓库仍为 [`mtl28/mydesktop`](https://github.com/mtl28/mydesktop)。
 
-未配置 Supabase 时，Worker 会进入**演示模式**（内存存储 + 演示用户），便于本地体验。正式使用请接上 Supabase 免费档。
+未配置 Supabase 时，应用进入**演示模式**（内存存储）。本地开发会使用模拟登录用户；在线演示需要先登录，每位登录用户的数据互相隔离。`/mcp` 始终要求 `Authorization: Bearer <API Token>`。正式使用请接上 Supabase 免费档。
 
 ## 功能一览
 
@@ -29,7 +29,7 @@ npm install
 npm run dev
 ```
 
-浏览器打开终端里给出的本地地址。此时若未配置 Supabase，会自动进入演示模式。
+浏览器打开终端里给出的本地地址。此时若未配置 Supabase，会自动进入演示模式，并使用本地模拟登录用户。
 
 常用脚本：
 
@@ -143,7 +143,7 @@ Worker 会按提供商调用：
 3. 使用 `[[笔记标题]]` 建立双向链接；点击可跳转或创建缺失笔记。右侧/下方会显示反向链接。
 4. 可导出 Obsidian 兼容的 `.md`（含 YAML frontmatter）。
 5. 在 **对话工作台** 的助手回复上点击 **记为笔记**，选择文件夹、标签和引用后写入笔记库。
-6. 演示模式会预置 3 篇学术样例笔记，其中包含 LaTeX 推导和 wikilink。
+6. 演示模式会为每位登录用户预置 3 篇学术样例笔记，其中包含 LaTeX 推导和 wikilink。
 
 外部平台可通过 MCP 记笔记：
 

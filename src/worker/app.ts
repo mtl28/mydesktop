@@ -33,7 +33,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
           return "";
         }
       },
-      allowHeaders: ["Authorization", "Content-Type", "Accept", "Mcp-Session-Id", "MCP-Protocol-Version", "X-Mydesktop-Demo"],
+      allowHeaders: ["Authorization", "Content-Type", "Accept", "Mcp-Session-Id", "MCP-Protocol-Version"],
       exposeHeaders: ["Mcp-Session-Id"],
     }),
   );
@@ -76,6 +76,7 @@ export function createApp(store: DataStore, env: EnvBindings = {}) {
     c.set("hub", hub);
     c.set("chat", chat);
     c.set("notes", notes);
+    c.header("Cache-Control", "private, no-store");
     await next();
   });
 

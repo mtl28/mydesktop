@@ -1,11 +1,28 @@
 import { createApp } from "../src/worker/app";
-import { MemoryStore, DEMO_USER } from "../src/worker/store/memory";
+import { MemoryStore } from "../src/worker/store/memory";
+
+const mcpTokens = new WeakMap<ReturnType<typeof createApp>, string>();
 
 export async function createTestApp() {
   const store = new MemoryStore();
-  await store.ensureUser(DEMO_USER);
   const app = createApp(store, {});
-  return { app, store, user: DEMO_USER };
+  return { app, store };
+}
+
+export async function mcpToken(app: ReturnType<typeof createApp>): Promise<string> {
+  const cached = mcpTokens.get(app);
+  if (cached) return cached;
+  const response = await app.request("/api/tokens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "vitest" }),
+  });
+  const json = (await response.json()) as { token?: string; error?: string };
+  if (!response.ok || !json.token) {
+    throw new Error(json.error || `无法创建测试 Token (${response.status})`);
+  }
+  mcpTokens.set(app, json.token);
+  return json.token;
 }
 
 export async function mcp(
@@ -14,11 +31,13 @@ export async function mcp(
   params?: Record<string, unknown>,
   id: number | string = 1,
 ) {
+  const token = await mcpToken(app);
   const response = await app.request("/mcp", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
   });

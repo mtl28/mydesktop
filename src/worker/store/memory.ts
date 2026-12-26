@@ -351,39 +351,49 @@ export class MemoryStore implements DataStore {
   }
 }
 
-export const DEMO_USER: UserRecord = {
-  id: "00000000-0000-4000-8000-000000000001",
-  email: "demo@athelenena.local",
-  displayName: "演示用户",
-};
-
 let demoStore: MemoryStore | null = null;
-let demoSeed: Promise<void> | null = null;
+const demoSeeds = new WeakMap<DataStore, Map<string, Promise<void>>>();
 
 export function getDemoStore(): MemoryStore {
-  if (!demoStore) {
-    demoStore = new MemoryStore();
-    demoSeed = seedDemoStore(demoStore);
-  }
+  if (!demoStore) demoStore = new MemoryStore();
   return demoStore;
 }
 
 export async function ensureDemoStore(): Promise<MemoryStore> {
-  const store = getDemoStore();
-  await demoSeed;
-  return store;
+  return getDemoStore();
 }
 
-async function seedDemoStore(store: MemoryStore) {
-  await store.ensureUser(DEMO_USER);
-  const { AgentHub } = await import("../services");
-  const hub = new AgentHub(store);
-  const existing = await store.getAgentBySlug(DEMO_USER.id, "research-aide");
-  if (existing) {
-    await seedDemoNotes(store);
+export async function seedDemoUser(store: DataStore, user: UserRecord): Promise<void> {
+  let seeds = demoSeeds.get(store);
+  if (!seeds) {
+    seeds = new Map();
+    demoSeeds.set(store, seeds);
+  }
+  const pending = seeds.get(user.id);
+  if (pending) {
+    await pending;
     return;
   }
-  await hub.pushAgent(DEMO_USER, {
+  const seed = seedDemoStore(store, user);
+  seeds.set(user.id, seed);
+  try {
+    await seed;
+  } catch (error) {
+    seeds.delete(user.id);
+    throw error;
+  }
+}
+
+async function seedDemoStore(store: DataStore, user: UserRecord) {
+  await store.ensureUser(user);
+  const { AgentHub } = await import("../services");
+  const hub = new AgentHub(store);
+  const existing = await store.getAgentBySlug(user.id, "research-aide");
+  if (existing) {
+    await seedDemoNotes(store, user);
+    return;
+  }
+  await hub.pushAgent(user, {
     name: "研究助理",
     slug: "research-aide",
     description: "跨平台文献整理与项目交接示例 Agent",
@@ -394,29 +404,29 @@ async function seedDemoStore(store: MemoryStore) {
     skills: [{ name: "cite", description: "引用规范", instructions: "给出处、日期与可信度。" }],
     message: "Seed demo agent",
   });
-  await hub.commitMemory(DEMO_USER, {
+  await hub.commitMemory(user, {
     agentSlug: "research-aide",
     title: "项目决策",
     content: "athelenena 作为 Agent 仓库：对话里 push / pull，Web 端管理版本与知识库。",
     scope: "shared",
     tags: ["decision"],
   });
-  await hub.addKnowledgeNote(DEMO_USER, {
+  await hub.addKnowledgeNote(user, {
     agentSlug: "research-aide",
     title: "上手说明",
     content: "在 MCP 连接页创建 Token，把 /mcp 配到 Claude、ChatGPT 或 Cursor。pull_agent 返回精简包，需要原文时再 expand_detail。",
     tags: ["guide"],
   });
-  await seedDemoNotes(store);
+  await seedDemoNotes(store, user);
 }
 
-async function seedDemoNotes(store: MemoryStore) {
-  const existing = await store.getNoteBySlug(DEMO_USER.id, "transformer-jingdu");
+async function seedDemoNotes(store: DataStore, user: UserRecord) {
+  const existing = await store.getNoteBySlug(user.id, "transformer-jingdu");
   if (existing) return;
   const { NotesVault } = await import("../notes");
   const vault = new NotesVault(store);
-  const agent = await store.getAgentBySlug(DEMO_USER.id, "research-aide");
-  await vault.saveNote(DEMO_USER, {
+  const agent = await store.getAgentBySlug(user.id, "research-aide");
+  await vault.saveNote(user, {
     title: "Transformer 精读",
     slug: "transformer-jingdu",
     folder: "论文精读/LLM",
@@ -438,7 +448,7 @@ Decoder: Masked Self-Attention + Cross-Attention + FFN
 \`\`\`
 `,
   });
-  await vault.saveNote(DEMO_USER, {
+  await vault.saveNote(user, {
     title: "注意力机制推导",
     slug: "attention-derivation",
     folder: "数学推导",
@@ -461,7 +471,7 @@ $$
 该推导服务于 [[Transformer 精读]]。
 `,
   });
-  await vault.saveNote(DEMO_USER, {
+  await vault.saveNote(user, {
     title: "反向传播要点",
     slug: "backprop-notes",
     folder: "数学推导",

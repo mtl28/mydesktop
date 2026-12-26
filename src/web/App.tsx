@@ -19,8 +19,13 @@ export function App() {
     void (async () => {
       const cfg = await loadConfig();
       setConfig(cfg);
-      const session = await currentSession();
-      setAuthed(Boolean(session) || cfg.demoMode);
+      if (cfg.demoMode) {
+        const me = await fetch("/api/me");
+        setAuthed(me.ok);
+      } else {
+        const session = await currentSession();
+        setAuthed(Boolean(session));
+      }
       setReady(true);
     })();
   }, []);
@@ -37,6 +42,8 @@ export function App() {
         element={
           authed ? (
             <Layout demoMode={config.demoMode} onSignedOut={() => setAuthed(false)} />
+          ) : config.demoMode ? (
+            <SignedOutDemo />
           ) : (
             <Navigate to="/login" replace />
           )
@@ -50,5 +57,17 @@ export function App() {
         <Route path="mcp" element={<McpConnectPage publicOrigin={config.publicOrigin} />} />
       </Route>
     </Routes>
+  );
+}
+
+function SignedOutDemo() {
+  return (
+    <div className="grid min-h-screen place-items-center px-4">
+      <div className="w-full max-w-md rounded-2xl border border-line bg-white p-8 shadow-sm">
+        <div className="text-sm text-accent">athelenena</div>
+        <h1 className="mt-1 text-2xl font-semibold">需要登录</h1>
+        <p className="mt-2 text-sm text-muted">登录后即可使用你自己的演示数据。每位登录用户的 Agent、笔记和对话互相隔离。</p>
+      </div>
+    </div>
   );
 }
