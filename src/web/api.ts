@@ -7,22 +7,50 @@ export interface AppConfig {
   publicOrigin: string;
 }
 
+const STARTUP_TIMEOUT_MS = 12000;
+
 let configPromise: Promise<AppConfig> | null = null;
 let supabase: SupabaseClient | null = null;
 
 export async function loadConfig(): Promise<AppConfig> {
   if (!configPromise) {
-    configPromise = fetch("/api/config").then(async (res) => {
-      const data = (await res.json()) as AppConfig;
-      return {
-        supabaseUrl: data.supabaseUrl || import.meta.env.VITE_SUPABASE_URL || "",
-        supabaseAnonKey: data.supabaseAnonKey || import.meta.env.VITE_SUPABASE_ANON_KEY || "",
-        demoMode: data.demoMode,
-        publicOrigin: data.publicOrigin,
-      };
+    configPromise = fetchConfig().catch((error) => {
+      configPromise = null;
+      throw error;
     });
   }
   return configPromise;
+}
+
+export function resetConfigCache() {
+  configPromise = null;
+  supabase = null;
+}
+
+async function fetchConfig(): Promise<AppConfig> {
+  const response = await fetchWithTimeout("/api/config");
+  const data = await readJsonObject(response, "配置接口");
+  if (!response.ok) {
+    throw new Error(typeof data.error === "string" ? data.error : `配置加载失败 (${response.status})`);
+  }
+  const supabaseUrl = stringField(data.supabaseUrl) || import.meta.env.VITE_SUPABASE_URL || "";
+  const supabaseAnonKey = stringField(data.supabaseAnonKey) || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+  return {
+    supabaseUrl,
+    supabaseAnonKey,
+    demoMode: typeof data.demoMode === "boolean" ? data.demoMode : !(supabaseUrl && supabaseAnonKey),
+    publicOrigin: stringField(data.publicOrigin),
+  };
+}
+
+export async function fetchCurrentUser(): Promise<boolean> {
+  const response = await fetchWithTimeout("/api/me");
+  if (response.status === 401 || response.status === 403) return false;
+  const data = await readJsonObject(response, "登录状态");
+  if (!response.ok) {
+    throw new Error(typeof data.error === "string" ? data.error : `登录状态检查失败 (${response.status})`);
+  }
+  return Boolean(data.user);
 }
 
 export async function getSupabase(): Promise<SupabaseClient | null> {
@@ -86,4 +114,41 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function fetchWithTimeout(path: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STARTUP_TIMEOUT_MS);
+  try {
+    return await fetch(path, { credentials: "same-origin", signal: controller.signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("启动请求超时");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readJsonObject(response: Response, label: string): Promise<Record<string, unknown>> {
+  const contentType = response.headers.get("content-type") ?? "";
+  const text = await response.text();
+  if (!contentType.includes("application/json")) {
+    throw new Error(`${label}没有返回 JSON`);
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error(`${label}返回了无效数据`);
+    }
+    return value as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(label)) throw error;
+    throw new Error(`${label}没有返回 JSON`);
+  }
+}
+
+function stringField(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }

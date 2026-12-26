@@ -1,23 +1,9 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { readFile } from "node:fs/promises";
-import { createApp } from "../worker/app";
-import { ensureDemoStore } from "../worker/store/memory";
-import { isSupabaseConfigured } from "../worker/auth";
-import { SupabaseStore } from "../worker/store/supabase";
-import type { EnvBindings } from "../shared/types";
+import { getHostedApp } from "./runtime";
 
-const env: EnvBindings = {
-  SUPABASE_URL: process.env.SUPABASE_URL,
-  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
-  SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
-  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  EMBEDDING_MODEL: process.env.EMBEDDING_MODEL,
-  PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN,
-};
-
-const store = isSupabaseConfigured(env) ? new SupabaseStore(env) : await ensureDemoStore();
-const app = createApp(store, env);
+const app = await getHostedApp();
 
 app.use("/*", serveStatic({ root: "./dist" }));
 app.get("*", async (c) => {

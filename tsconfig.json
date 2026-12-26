@@ -20,5 +20,5 @@
     "isolatedModules": true,
     "types": ["vite/client", "@cloudflare/workers-types"]
   },
-  "include": ["src", "tests", "cursor", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "api", "tests", "cursor", "vite.config.ts", "vitest.config.ts"]
 }
