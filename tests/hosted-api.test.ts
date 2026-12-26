@@ -22,8 +22,13 @@ describe("hosted API functions", () => {
   it("returns the signed-in demo viewer and sample agent", async () => {
     const me = await getMe(new Request("https://athelenena.apps.grok.bot/api/me"));
     expect(me.status).toBe(200);
+    expect(me.headers.get("content-type") ?? "").toContain("application/json");
     const meJson = (await me.json()) as { user: { email: string } };
     expect(meJson.user.email).toBe("dev@example.com");
+
+    const stripped = await getAgents(new Request("https://athelenena.apps.grok.bot/agents"));
+    expect(stripped.status).toBe(200);
+    expect(stripped.headers.get("content-type") ?? "").toContain("application/json");
 
     const agents = await getAgents(new Request("https://athelenena.apps.grok.bot/api/agents"));
     const agentsJson = (await agents.json()) as { agents: { slug: string }[] };

@@ -29,14 +29,25 @@ export async function getHostedApp() {
 }
 
 export async function handleHostedRequest(request: Request): Promise<Response> {
-  const app = await getHostedApp();
-  return app.fetch(normalizeHostedRequest(request));
+  try {
+    const app = await getHostedApp();
+    return app.fetch(normalizeHostedRequest(request));
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "服务器错误" },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
 }
 
 function normalizeHostedRequest(request: Request): Request {
   const url = new URL(request.url);
   if (url.pathname === "/api/mcp" || url.pathname.startsWith("/api/mcp/")) {
     url.pathname = url.pathname.replace(/^\/api\/mcp/, "/mcp") || "/mcp";
+    return new Request(url, request);
+  }
+  if (url.pathname !== "/mcp" && !url.pathname.startsWith("/mcp/") && !url.pathname.startsWith("/api/") && url.pathname !== "/api") {
+    url.pathname = `/api${url.pathname.startsWith("/") ? url.pathname : `/${url.pathname}`}`;
     return new Request(url, request);
   }
   return request;
